@@ -205,7 +205,7 @@ private fun permissionsSubtitle(
 private fun appAccessSubtitle(classifier: AppClassifier, approvalMode: ApprovalMode): String {
     val strings = uiResources()
     val context = LocalContext.current
-    val overrides by classifier.userOverrides.collectAsState()
+    val overrides = classifier.userOverrides.collectAsState().value
     val counts by produceState<Triple<Int, Int, Int>?>(
         initialValue = null, context, classifier, overrides,
     ) {
@@ -214,7 +214,7 @@ private fun appAccessSubtitle(classifier: AppClassifier, approvalMode: ApprovalM
             var ask = 0
             var reject = 0
             AppManager.getInstalledApps(context.packageManager).forEach { info ->
-                when (classifier.classify(info.packageName)) {
+                when (classifier.classify(info.packageName, overrides)) {
                     AppTier.NORMAL -> allow++
                     AppTier.CAUTIOUS -> ask++
                     AppTier.BLOCKED -> reject++

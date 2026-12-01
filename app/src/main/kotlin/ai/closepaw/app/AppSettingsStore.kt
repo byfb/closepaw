@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 
 data class AppSettings(
         val selectedModel: String,
@@ -52,6 +53,7 @@ class AppSettingsStore(private val context: Context) {
         private const val KEY_LOCAL_MODEL_ID = "local_model_id"
         private const val KEY_PLATFORM_MODE = "platform_mode"
         private const val KEY_USER_APP_OVERRIDES = "user_app_overrides"
+        private const val KEY_APP_ACCESS_FILTER = "app_access_filter"
         private const val KEY_TRACE_ENABLED = "trace_enabled"
         private const val KEY_BROWSER_SCRIPT_ENABLED = "browser_script_enabled"
         private const val KEY_TERMUX_SHELL_ENABLED = "termux_shell_enabled"
@@ -304,6 +306,13 @@ class AppSettingsStore(private val context: Context) {
 
     // ===== User app overrides =====
 
+    fun loadAppAccessFilter(): AppTier? =
+        prefs().getString(KEY_APP_ACCESS_FILTER, null)?.let(AppTier::fromString)
+
+    fun saveAppAccessFilter(tier: AppTier?) {
+        prefs().edit().putString(KEY_APP_ACCESS_FILTER, tier?.name).apply()
+    }
+
     fun loadUserAppOverrides(): Map<String, AppTier> {
         val raw = prefs().getString(KEY_USER_APP_OVERRIDES, null) ?: return emptyMap()
         return try {
@@ -319,23 +328,18 @@ class AppSettingsStore(private val context: Context) {
         }
     }
 
-    /**
-     * Persist user app overrides synchronously via `commit()` on [Dispatchers.IO].
-     *
-     * Suspends until XML is fully written so [AppClassifier.setOverride] can `await` the
-     * disk write under its mutex — guaranteeing last-emitted == last-persisted even under
-     * concurrent writes. `apply()` would defer the write asynchronously and break that.
-     */
+    /** Returns after the snapshot reaches disk, or throws if the write failed. */
     suspend fun saveUserAppOverrides(overrides: Map<String, AppTier>) {
         withContext(Dispatchers.IO) {
             val editor = prefs().edit()
             if (overrides.isEmpty()) {
-                editor.remove(KEY_USER_APP_OVERRIDES).commit()
-                return@withContext
+                editor.remove(KEY_USER_APP_OVERRIDES)
+            } else {
+                val obj = JSONObject()
+                for ((pkg, tier) in overrides) obj.put(pkg, tier.name)
+                editor.putString(KEY_USER_APP_OVERRIDES, obj.toString())
             }
-            val obj = JSONObject()
-            for ((pkg, tier) in overrides) obj.put(pkg, tier.name)
-            editor.putString(KEY_USER_APP_OVERRIDES, obj.toString()).commit()
+            if (!editor.commit()) throw IOException("Could not save app access rules")
         }
     }
 

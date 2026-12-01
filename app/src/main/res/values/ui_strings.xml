@@ -142,6 +142,10 @@
     <string name="ui_app_access">App Access</string>
     <string name="ui_app_rules_auto_approve">Auto-Approve is on. Per-app rules below only apply in Per-App mode.</string>
     <string name="ui_search_apps_or_package_name">Search apps or package name</string>
+    <string name="ui_filter_allowed_apps">Allowed</string>
+    <string name="ui_filter_ask_apps">Ask first</string>
+    <string name="ui_filter_rejected_apps">Rejected</string>
+    <string name="ui_app_access_save_failed">Couldn’t save this app’s access rule. Try again.</string>
     <string name="ui_loading_apps">Loading apps</string>
     <string name="ui_reading_installed_apps_and_access_rules">Reading installed apps and access rules.</string>
     <string name="ui_could_not_load_apps">Could not load apps</string>

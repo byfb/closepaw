@@ -221,6 +221,22 @@ class AppSettingsStoreTest {
     }
 
     @Test
+    fun `reopening restores the list filter independently of the app rules`() = runBlocking {
+        val store = AppSettingsStore(context)
+        val rules = mapOf("com.example.notes" to AppTier.BLOCKED)
+        store.saveUserAppOverrides(rules)
+        assertThat(store.loadAppAccessFilter()).isNull()
+
+        store.saveAppAccessFilter(AppTier.NORMAL)
+        val reopened = AppSettingsStore(context)
+        assertThat(reopened.loadAppAccessFilter()).isEqualTo(AppTier.NORMAL)
+        assertThat(reopened.loadUserAppOverrides()).isEqualTo(rules)
+
+        reopened.saveAppAccessFilter(null)
+        assertThat(AppSettingsStore(context).loadAppAccessFilter()).isNull()
+    }
+
+    @Test
     fun `user app overrides round-trip through store`() = runBlocking {
         val store = AppSettingsStore(context)
         val overrides = mapOf(
@@ -339,6 +355,7 @@ class AppSettingsStoreTest {
 
     private fun fakePrefs(backing: MutableMap<String, Any?>): SharedPreferences {
         val editor = mockk<SharedPreferences.Editor>(relaxed = true)
+        every { editor.commit() } returns true
         every { editor.putString(any(), any()) } answers {
             backing[firstArg()] = secondArg<String?>()
             editor

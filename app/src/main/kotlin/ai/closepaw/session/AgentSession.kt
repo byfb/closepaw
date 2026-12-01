@@ -14,11 +14,11 @@ import ai.closepaw.platform.OverlayTouchGate
 import ai.closepaw.platform.PlatformFactory
 import ai.closepaw.protocol.*
 import ai.closepaw.tool.AppClassifierHolder
+import ai.closepaw.tool.SetOverrideResult
 import ai.closepaw.trace.TraceRecorderFactory
 import ai.closepaw.ui.overlay.visualizer.ActionVisualizerManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -711,11 +711,8 @@ private constructor(
             when (op.scope) {
                 ApprovalScope.SESSION -> services.policyEngine.allowPackageForSession(op.packageName)
                 ApprovalScope.ALWAYS -> {
-                    // Persistent "Always" — single writer is the classifier. Same code path
-                    // as the settings UI tap; IO-launched because the persistence callback
-                    // touches SharedPreferences.
-                    scope.launch(Dispatchers.IO) {
-                        services.appClassifier.setOverride(op.packageName, AppTier.NORMAL)
+                    if (services.appClassifier.setOverride(op.packageName, AppTier.NORMAL) == SetOverrideResult.SaveFailed) {
+                        Log.w(TAG, "Could not persist Always approval for ${op.packageName}")
                     }
                 }
             }

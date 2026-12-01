@@ -161,6 +161,8 @@ Both variants observe `MemoryEditGate.memoryEditLocked` (see [memory.md → Memo
 
 Each App Access row collapses by default to the package's display name + tier selector + content chips. Chips show **Skill** when the package has a bundled `app_skills/<pkg>/SKILL.md`, **Memory** when `apps/<pkg>.md` exists, and a **+ Memory** affordance when neither applies (gate-aware: disabled and inert while `memoryEditLocked` is true).
 
+Selecting **Allow**, **Ask**, or **Reject** on an app saves its rule immediately, even if you leave the page. The buttons above the list filter apps by their saved rule. The page remembers which filter you last viewed.
+
 Tapping a row toggles `AppRowExpansion`:
 
 - **Read-only App Skill viewer** when the package ships a bundled skill — bounded scroll, body loaded lazily on `Dispatchers.IO` via `AssetAppSkillRepository`.

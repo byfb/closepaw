@@ -142,6 +142,10 @@
     <string name="ui_app_access">应用存取</string>
     <string name="ui_app_rules_auto_approve">已启用自动批准。下列规则只适用于逐一授权模式。</string>
     <string name="ui_search_apps_or_package_name">搜索应用或软件包名称</string>
+    <string name="ui_filter_allowed_apps">已允许</string>
+    <string name="ui_filter_ask_apps">需询问</string>
+    <string name="ui_filter_rejected_apps">已拒绝</string>
+    <string name="ui_app_access_save_failed">未能保存此应用的权限，请重试。</string>
     <string name="ui_loading_apps">正在载入应用</string>
     <string name="ui_reading_installed_apps_and_access_rules">正在读取已安装的应用及存取规则。</string>
     <string name="ui_could_not_load_apps">无法载入应用</string>
