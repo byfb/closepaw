@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<accessibility-shortcut-target xmlns:android="http://schemas.android.com/apk/res/android"
+    android:summary="@string/ui_accessibility_voice_toggle"
+    android:description="@string/ui_accessibility_voice_shortcut_description" />

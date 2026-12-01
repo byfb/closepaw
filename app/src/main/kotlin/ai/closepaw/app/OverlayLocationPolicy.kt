@@ -54,6 +54,7 @@ internal fun resolveUserLocation(
     return when (normalizedClassName) {
         "$appPackage.ui.viewer.VirtualDisplayViewerActivity" -> OverlayUserLocation.VD_VIEWER
         "$appPackage.voice.GptLiveShortcutActivity",
+        "$appPackage.voice.GptLiveAccessibilityShortcutActivity",
         "$appPackage.app.MainActivity" -> OverlayUserLocation.MAIN_APP
         else -> null
     }

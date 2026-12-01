@@ -196,6 +196,10 @@
     <string name="ui_voice_context_cleared">已清除語音背景</string>
     <string name="ui_clear_voice_context">清除語音背景</string>
     <string name="ui_shortcuts">捷徑</string>
+    <string name="ui_set_up_floating_voice_button">設定語音懸浮按鈕</string>
+    <string name="ui_accessibility_voice_chat">ClosePaw 語音聊天</string>
+    <string name="ui_accessibility_voice_toggle">開啟或結束 GPT-Live</string>
+    <string name="ui_accessibility_voice_shortcut_description">選取輔助功能按鈕。點一下即可開始 GPT-Live 語音聊天，再點一下即可掛線。</string>
     <string name="ui_start_gpt_live">啟動 GPT-Live</string>
     <string name="ui_long_press_closepaw_to_add_the_voice_shortcut">長按 ClosePaw 圖示即可加入語音捷徑。</string>
     <string name="ui_add_voice_shortcut">加入語音捷徑</string>

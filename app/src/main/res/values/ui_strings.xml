@@ -196,6 +196,10 @@
     <string name="ui_voice_context_cleared">Voice context cleared</string>
     <string name="ui_clear_voice_context">Clear voice context</string>
     <string name="ui_shortcuts">Shortcuts</string>
+    <string name="ui_set_up_floating_voice_button">Set up floating voice button</string>
+    <string name="ui_accessibility_voice_chat">ClosePaw voice chat</string>
+    <string name="ui_accessibility_voice_toggle">Start or end GPT-Live</string>
+    <string name="ui_accessibility_voice_shortcut_description">Choose the accessibility button. Tap it to start a GPT-Live voice chat, then tap it again to hang up.</string>
     <string name="ui_start_gpt_live">Start GPT-Live</string>
     <string name="ui_long_press_closepaw_to_add_the_voice_shortcut">Long-press ClosePaw to add the voice shortcut.</string>
     <string name="ui_add_voice_shortcut">Add voice shortcut</string>
