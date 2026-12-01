@@ -140,7 +140,7 @@
     <string name="ui_could_not_read_the_installed_app_list_retry_from_settings">Could not read the installed app list. Retry from Settings.</string>
     <string name="ui_app_memory">App Memory</string>
     <string name="ui_app_access">App Access</string>
-    <string name="ui_app_rules_auto_approve">Auto-Approve is on. Per-app rules below only apply in Per-App mode.</string>
+    <string name="ui_app_rules_auto_approve">Auto-Approve is on. Apps set to Ask are approved automatically. Rejected apps stay blocked.</string>
     <string name="ui_search_apps_or_package_name">Search apps or package name</string>
     <string name="ui_filter_allowed_apps">Allowed</string>
     <string name="ui_filter_ask_apps">Ask first</string>

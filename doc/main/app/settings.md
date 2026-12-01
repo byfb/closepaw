@@ -189,7 +189,7 @@ The Approval section sits at the top of the Agent Behavior page. A `SegmentChip`
 
 `ALWAYS_ASK` is deprecated: `AppSettingsStore.load()` normalizes it to `SMART` so the UI never encounters a mode with no chip.
 
-Cross-page hints: when Auto-Approve is active, `AppAccessSettingsPage` shows a `SettingsAlertCard` warning that per-app rules only apply in Per-App mode. When Per-App is active, the Approval card embeds an "App Access Rules" link.
+When Auto-Approve is active, App Access explains that apps set to Ask are approved automatically and rejected apps stay blocked. In Per-App mode, the Approval card links to App Access Rules.
 
 ### Agent Behavior → Tools
 

@@ -140,7 +140,7 @@
     <string name="ui_could_not_read_the_installed_app_list_retry_from_settings">无法读取已安装应用清单。请在设置中重试。</string>
     <string name="ui_app_memory">应用记忆</string>
     <string name="ui_app_access">应用存取</string>
-    <string name="ui_app_rules_auto_approve">已启用自动批准。下列规则只适用于逐一授权模式。</string>
+    <string name="ui_app_rules_auto_approve">已启用自动批准。设为“询问”的应用会自动放行，“拒绝”仍然生效。</string>
     <string name="ui_search_apps_or_package_name">搜索应用或软件包名称</string>
     <string name="ui_filter_allowed_apps">已允许</string>
     <string name="ui_filter_ask_apps">需询问</string>
