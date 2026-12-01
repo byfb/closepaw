@@ -200,6 +200,32 @@ class ModelCatalogRepositoryTest {
     // ── Discovery integration ────────────────────────────────────────────
 
     @Test
+    fun `automatic Codex refresh loads new models even with a fresh pre-upgrade cache`() = runTest {
+        val provider = LLMProvider.OPENAI_CODEX
+        val base = ModelDiscovery.CODEX_BASE_URL
+        val account = "test-account"
+        val cache = ModelDiscoveryCache(realContextForCache())
+        val oldKey = "${ModelDiscoveryCache.cacheKey(provider, base)}#0.159.0#$account"
+        cache.write(oldKey, 100L, ModelDiscovery.parse(provider, base, """{"models":[{"slug":"gpt-6-luna"}]}"""))
+
+        val repo = ModelCatalogRepository(
+            contextReturningAsset(seedBytes()), fakeSettingsStore("", ""), cache,
+            clock = { 101L },
+            codexAccountScope = { account },
+            codexHeaderSupplier = { CodexHeaders("token", account, null) },
+            discoverCodexFn = {
+                ModelDiscovery.parse(provider, base, """{"models":[
+                    {"slug":"gpt-6.2-sol"},{"slug":"gpt-6.2-astra"},{"slug":"gpt-6-luna"}
+                ]}""")
+            },
+        )
+        repo.refreshCodex(force = false)
+
+        assertThat(repo.catalog.value.modelsFor(provider).map { it.modelId })
+            .containsExactly("gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-luna")
+    }
+
+    @Test
     fun `OpenAI refresh persists selectable Responses models after repository restart`() = runTest {
         val context = contextReturningAsset(seedBytes())
         val cache = ModelDiscoveryCache(context = realContextForCache())

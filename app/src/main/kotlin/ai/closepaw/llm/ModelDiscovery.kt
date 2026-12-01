@@ -42,9 +42,8 @@ object ModelDiscovery {
 
     const val OPENAI_BASE_URL = "https://api.openai.com/v1"
     const val CODEX_BASE_URL = "https://chatgpt.com/backend-api/codex"
-    // Codex's catalog endpoint requires the client protocol version in the query.
-    // The account catalog is filtered by client version (GPT-6 Luna requires at least 0.155.0).
-    internal const val CODEX_CLIENT_VERSION = "0.159.0"
+    // Use a released Codex CLI version. The catalog omits models that require a newer client.
+    internal const val CODEX_CLIENT_VERSION = "0.172.0"
 
     private const val TAG = "ModelDiscovery"
     private const val MAX_DISPLAY_NAME_LEN = 80
