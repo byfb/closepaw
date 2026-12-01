@@ -15,6 +15,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Pattern inspired by Gemini CLI's DeclarativeTool.
  */
 interface ToolSpec {
+    /** Checked when offering tools to the model and again when dispatching a call. */
+    val isAvailable: Boolean get() = true
+
     /** Unique name of the tool (used in LLM function calling) */
     val name: String
     

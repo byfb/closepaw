@@ -101,6 +101,8 @@ fun SettingsSheet(
     onLiveVoiceChange: (ai.closepaw.voice.LiveVoicePreferences) -> Unit = {},
     coreInstructions: String = "",
     onCoreInstructionsChange: (String) -> Unit = {},
+    chatHistoryEnabled: Boolean = true,
+    onChatHistoryEnabledChange: (Boolean) -> Unit = {},
 ) {
     var settingsPage by rememberSaveable(initialPage) { mutableStateOf(initialPage) }
     var workerSettings by rememberSaveable { mutableStateOf(false) }
@@ -238,6 +240,8 @@ fun SettingsSheet(
                     )
                     SettingsPage.MEMORY -> MemorySettingsPage(
                         memoryStore = memoryStore,
+                        chatHistoryEnabled = chatHistoryEnabled,
+                        onChatHistoryEnabledChange = onChatHistoryEnabledChange,
                         gate = memoryEditGate,
                         onBack = { settingsPage = SettingsPage.HOME },
                         onClose = onDismiss,

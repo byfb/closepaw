@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwipeVertical
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.UnfoldMore
@@ -37,6 +38,8 @@ private fun resolveToolDisplay(toolName: String): ToolDisplay {
         ToolName.OpenApp, ToolName.SearchApps -> ToolDisplay(tool.displayName, Icons.Rounded.Apps)
         ToolName.RequestScreenshot -> ToolDisplay(tool.displayName, Icons.Rounded.TouchApp)
         ToolName.GetCurrentTime -> ToolDisplay(tool.displayName, Icons.Rounded.HourglassEmpty)
+        ToolName.ListChatSessions -> ToolDisplay(tool.displayName, Icons.AutoMirrored.Rounded.FormatListBulleted)
+        ToolName.SearchChatHistory -> ToolDisplay(tool.displayName, Icons.Rounded.Search)
         ToolName.Wait -> ToolDisplay(tool.displayName, Icons.Rounded.HourglassEmpty)
         ToolName.SystemButton -> ToolDisplay(tool.displayName, Icons.Rounded.TouchApp)
         ToolName.CompleteTask -> ToolDisplay(tool.displayName, Icons.Rounded.CheckCircle)

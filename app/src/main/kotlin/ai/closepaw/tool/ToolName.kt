@@ -11,6 +11,7 @@ sealed class ToolName(
     val isScreenChanging: Boolean
         get() =
             when (this) {
+                ListChatSessions, SearchChatHistory -> false
                 MobileAction, OpenApp, SystemButton, DelegateTask, BrowserScript -> true
                 Wait, CompleteTask, WriteTodos, Scratchpad, RememberExperience, AskUser, AskByVoice,
                 Shell, TermuxShell, ActivateSkill, RequestScreenshot, SearchApps, GetCurrentTime -> false
@@ -70,6 +71,8 @@ sealed class ToolName(
     data object AskByVoice : ToolName("ask_by_voice", "ask_by_voice", "Ask by voice")
     data object RequestScreenshot : ToolName("request_screenshot", "request_screenshot", "Request screenshot")
     data object SearchApps : ToolName("search_apps", "search_apps", "Search apps")
+    data object ListChatSessions : ToolName("list_chat_sessions", "list_chat_sessions", "List past chats")
+    data object SearchChatHistory : ToolName("search_chat_history", "search_chat_history", "Search past chats")
     data object GetCurrentTime : ToolName("get_current_time", "get_current_time", "Get current time")
     data object Shell : ToolName(
         raw = "shell",
@@ -113,6 +116,8 @@ sealed class ToolName(
                 AskByVoice.canonical -> AskByVoice
                 RequestScreenshot.canonical -> RequestScreenshot
                 SearchApps.canonical -> SearchApps
+                ListChatSessions.canonical -> ListChatSessions
+                SearchChatHistory.canonical -> SearchChatHistory
                 GetCurrentTime.canonical -> GetCurrentTime
                 Shell.canonical -> Shell
                 TermuxShell.canonical -> TermuxShell

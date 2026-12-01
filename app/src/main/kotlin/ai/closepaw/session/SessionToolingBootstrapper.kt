@@ -7,6 +7,7 @@ import ai.closepaw.agent.cognition.skills.AgentSkillManager
 import ai.closepaw.agent.definition.AgentRoleDef
 import ai.closepaw.agent.definition.ResolvedAgentRole
 import ai.closepaw.agent.definition.DefaultRoleDef
+import ai.closepaw.history.ChatHistoryReader
 import ai.closepaw.protocol.ApprovalMode
 import ai.closepaw.termux.TermuxBridgeManager
 import ai.closepaw.termux.TermuxCapabilitySnapshot
@@ -22,6 +23,8 @@ import ai.closepaw.tool.impl.OpenAppTool
 import ai.closepaw.tool.impl.GetCurrentTimeTool
 import ai.closepaw.tool.impl.RequestScreenshotTool
 import ai.closepaw.tool.impl.SearchAppsTool
+import ai.closepaw.tool.impl.ListChatSessionsTool
+import ai.closepaw.tool.impl.SearchChatHistoryTool
 import ai.closepaw.tool.impl.ScratchpadTool
 import ai.closepaw.tool.impl.ShellTool
 import ai.closepaw.tool.impl.SystemButtonTool
@@ -44,6 +47,8 @@ internal object SessionToolingBootstrapper {
     fun create(
         approvalMode: ApprovalMode,
         appClassifier: AppClassifier,
+        chatHistory: ChatHistoryReader,
+        chatHistoryEnabled: () -> Boolean,
         agentSkillManager: AgentSkillManager? = null,
         agentRoleDef: AgentRoleDef = DefaultRoleDef,
         delegatableRoleDefs: List<AgentRoleDef> = emptyList(),
@@ -69,6 +74,8 @@ internal object SessionToolingBootstrapper {
                 allowedToolNames = allowedToolNames,
                 context = context,
                 memoryStore = memoryStore,
+                chatHistory = chatHistory,
+                chatHistoryEnabled = chatHistoryEnabled,
             )
         }
 
@@ -114,6 +121,8 @@ internal object SessionToolingBootstrapper {
         allowedToolNames: Set<String>,
         context: Context?,
         memoryStore: MemoryStore?,
+        chatHistory: ChatHistoryReader,
+        chatHistoryEnabled: () -> Boolean,
     ) {
         if (ToolName.CompleteTask.raw in allowedToolNames) register(CompleteTaskTool())
         if (ToolName.MobileAction.raw in allowedToolNames) register(MobileActionTool())
@@ -121,6 +130,8 @@ internal object SessionToolingBootstrapper {
         if (ToolName.Wait.raw in allowedToolNames) register(WaitTool())
         if (ToolName.OpenApp.raw in allowedToolNames) register(OpenAppTool(memoryStore))
         if (ToolName.SearchApps.raw in allowedToolNames) register(SearchAppsTool)
+        if (ToolName.ListChatSessions.raw in allowedToolNames) register(ListChatSessionsTool(chatHistory, chatHistoryEnabled))
+        if (ToolName.SearchChatHistory.raw in allowedToolNames) register(SearchChatHistoryTool(chatHistory, chatHistoryEnabled))
         if (ToolName.GetCurrentTime.raw in allowedToolNames) register(GetCurrentTimeTool)
         if (ToolName.RequestScreenshot.raw in allowedToolNames) register(RequestScreenshotTool)
         if (ToolName.Shell.raw in allowedToolNames) register(ShellTool())

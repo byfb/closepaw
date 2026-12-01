@@ -17,6 +17,10 @@ the in-session layer.
 
 ## Cross-Session Memory (Overview)
 
+For questions about earlier conversations, the agent can call `list_chat_sessions` for recent titles and `search_chat_history` for matching excerpts from saved ClosePaw chats. Search accepts a literal phrase, a session ID from the list, or both. Each result identifies its source and time. Both tools skip the current conversation and page through results using `next_offset`.
+
+**Settings → Memory → Allow the agent to search past chats** controls both tools and defaults to on. The agent checks the setting when offering and running the tools. Retrieved excerpts enter the task context on demand.
+
 Memory V2 keeps long-term memory deliberately small and deterministic:
 
 - `user.md` stores cross-app user facts and preferences.

@@ -1,6 +1,7 @@
 package ai.closepaw.app
 
 import android.content.Context
+import androidx.core.content.edit
 import ai.closepaw.llm.ModelReasoning
 import ai.closepaw.llm.ModelCatalog
 import ai.closepaw.protocol.ApprovalMode
@@ -37,6 +38,7 @@ data class AppSettings(
         val reasoningEfforts: Map<String, String> = emptyMap(),
         val coreInstructions: String = "",
         val liveVoice: ai.closepaw.voice.LiveVoicePreferences = ai.closepaw.voice.LiveVoicePreferences(),
+        val chatHistoryEnabled: Boolean = AppSettingsStore.DEFAULT_CHAT_HISTORY_ENABLED,
 )
 
 class AppSettingsStore(private val context: Context) {
@@ -61,6 +63,7 @@ class AppSettingsStore(private val context: Context) {
         private const val KEY_DISABLED_AGENT_SKILLS = "disabled_agent_skills"
         private const val KEY_APPROVAL_MODE = "approval_mode"
         private const val KEY_ON_SCREEN_QUESTIONS = "on_screen_questions"
+        private const val KEY_CHAT_HISTORY_ENABLED = "chat_history_enabled"
 
         const val DEFAULT_MODEL = ModelCatalog.DEFAULT_MODEL
         const val DEFAULT_DEBUG_MODE = false
@@ -71,6 +74,7 @@ class AppSettingsStore(private val context: Context) {
         const val DEFAULT_TRACE_ENABLED = false
         const val DEFAULT_BROWSER_SCRIPT_ENABLED = false
         const val DEFAULT_TERMUX_SHELL_ENABLED = true
+        const val DEFAULT_CHAT_HISTORY_ENABLED = true
         val DEFAULT_APPROVAL_MODE = ApprovalMode.SMART
     }
 
@@ -149,6 +153,7 @@ class AppSettingsStore(private val context: Context) {
         }
 
         return AppSettings(
+                chatHistoryEnabled = loadChatHistoryEnabled(),
                 selectedModel = selectedModel,
                 debugMode = debugMode,
                 perceptionMode = perceptionMode,
@@ -194,6 +199,12 @@ class AppSettingsStore(private val context: Context) {
     }
 
     fun loadOnScreenQuestions(): Boolean = prefs().getBoolean(KEY_ON_SCREEN_QUESTIONS, true)
+
+    fun loadChatHistoryEnabled(): Boolean = prefs().getBoolean(KEY_CHAT_HISTORY_ENABLED, DEFAULT_CHAT_HISTORY_ENABLED)
+
+    fun saveChatHistoryEnabled(value: Boolean) {
+        prefs().edit { putBoolean(KEY_CHAT_HISTORY_ENABLED, value) }
+    }
 
     fun onScreenQuestionChanges() = kotlinx.coroutines.flow.callbackFlow {
         val settings = prefs()

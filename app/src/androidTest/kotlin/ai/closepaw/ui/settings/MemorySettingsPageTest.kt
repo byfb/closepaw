@@ -1,6 +1,8 @@
 package ai.closepaw.ui.settings
 
 import ai.closepaw.app.MemoryEditGate
+import ai.closepaw.app.AppSettingsState
+import ai.closepaw.app.AppSettingsStore
 import ai.closepaw.memory.MemoryStore
 import ai.closepaw.protocol.LLMBackendType
 import ai.closepaw.protocol.PlatformMode
@@ -12,6 +14,9 @@ import ai.closepaw.ui.theme.ClosePawTheme
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -70,6 +75,29 @@ class MemorySettingsPageTest {
         every { session.state } returns state
         coEvery { session.submit(any()) } returns Unit
         return session
+    }
+
+    @Test fun past_chat_switch_updates_the_agents_persisted_setting() {
+        val store = AppSettingsStore(compose.activity)
+        val settings = AppSettingsState(store).apply { load() }
+        val original = settings.chatHistoryEnabled
+        try {
+            settings.updateChatHistoryEnabled(true)
+            compose.setContent {
+                ClosePawTheme {
+                    MemorySettingsPage(memoryStore, gate, onBack = {}, onClose = {},
+                        chatHistoryEnabled = settings.chatHistoryEnabled,
+                        onChatHistoryEnabledChange = settings::updateChatHistoryEnabled)
+                }
+            }
+            val toggle = compose.onNode(isToggleable())
+            toggle.assertIsOn().performClick().assertIsOff()
+            org.junit.Assert.assertFalse(store.loadChatHistoryEnabled())
+            toggle.performClick().assertIsOn()
+            org.junit.Assert.assertTrue(store.loadChatHistoryEnabled())
+        } finally {
+            settings.updateChatHistoryEnabled(original)
+        }
     }
 
     @Test fun page_lists_only_user_and_device_rows() {

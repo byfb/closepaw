@@ -16,6 +16,8 @@ class AgentDefTest {
                 "wait",
                 "open_app",
                 "search_apps",
+                "list_chat_sessions",
+                "search_chat_history",
                 "get_current_time",
                 "request_screenshot",
                 "scratchpad",

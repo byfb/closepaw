@@ -2,6 +2,7 @@ package ai.closepaw.session
 
 import android.content.Context
 import android.util.Log
+import ai.closepaw.history.ChatHistoryReader
 import ai.closepaw.history.HistoryConfig
 import ai.closepaw.history.HistoryManager
 import ai.closepaw.history.SessionRecordingService
@@ -11,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
 internal data class SessionHistoryBootstrap(
+        val chatHistory: ChatHistoryReader,
         val historyManager: HistoryManager,
         val recordingService: SessionRecordingService
 )
@@ -32,6 +34,7 @@ internal object SessionHistoryBootstrapper {
         Log.d(TAG, "Created history stack (truncation=${historyConfig.defaultTruncationPolicy})")
 
         return SessionHistoryBootstrap(
+                chatHistory = ChatHistoryReader(storage, recordingService::getCurrentSessionId),
                 historyManager = historyManager,
                 recordingService = recordingService
         )

@@ -20,6 +20,8 @@ ClosePaw sends screen content and task context to the LLM provider you choose, s
 
 Examples of sent data may include visible text on the screen, app UI structure, your typed task request, and recent action history needed to continue the task. ClosePaw sends this data only so the chosen provider can process the automation request. ClosePaw does not send this information to advertising, analytics, or tracking services.
 
+When you ask about earlier chats, ClosePaw can look them up on your device and include their titles, dates, and relevant message excerpts in the context sent to your chosen model. You can turn this feature off in Settings → Memory → Allow the agent to search past chats. It is on by default.
+
 Your API key never leaves your device except when it is used as an authentication header or credential for the LLM provider you selected. ClosePaw does not send your API key to ClosePaw developers, ClosePaw-operated servers, analytics services, or unrelated third parties.
 
 The LLM provider you choose may process, retain, or log requests according to that provider's own terms and privacy policy. You are responsible for choosing a provider you trust and for managing any account or API-key settings with that provider.
