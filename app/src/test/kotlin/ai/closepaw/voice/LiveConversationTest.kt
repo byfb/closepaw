@@ -34,6 +34,18 @@ class LiveConversationTest {
         assertThat(work.text.split("user: Open Settings")).hasSize(2)
     }
 
+    @Test fun `a new call waits for its own user before delegating`() {
+        val live = LiveConversation()
+        val abandoned = delegation("old-task", "Open the music app")
+        live.receive("""{"type":"turn.done","turn":{"role":"assistant","transcript":"Shall I try again?"}}""")
+        assertThat(live.receive(abandoned)).isNull()
+
+        live.receive("""{"type":"turn.done","turn":{"role":"user","transcript":"Open my calendar"}}""")
+        val requested = live.receive(delegation("new-task", "Open my calendar"))!!
+        assertThat(requested.text).contains("user: Open my calendar")
+        assertThat(requested.text).doesNotContain("music")
+    }
+
     @Test fun `reconnection restores context without allowing old requests to be replayed`() {
         val live = LiveConversation()
         live.receive("""{"type":"turn.done","turn":{"role":"user","transcript":"Open Settings"}}""")

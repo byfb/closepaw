@@ -80,18 +80,21 @@ internal class LiveContextStore(private val prefs: SharedPreferences) {
         }
     }
 
-    fun begin(chatId: String?): Record = synchronized(lock) {
+    fun begin(chatId: String?, callId: String): Record = synchronized(lock) {
         var epoch = prefs.getLong("epoch", 0)
-        val saved = LiveContextSnapshot.decode(prefs.getString("snapshot", null))
+        val sameCall = prefs.getString("call_id", null) == callId
+        val saved = if (sameCall) load() else null
         val compatible = saved != null && (chatId == null || saved.chatId == null || saved.chatId == chatId)
-        if (saved != null && !compatible) epoch++
+        if (!sameCall || saved != null && !compatible) epoch++
         val snapshot = if (compatible) saved.copy(chatId = chatId ?: saved.chatId) else LiveContextSnapshot(chatId = chatId)
-        prefs.edit().putLong("epoch", epoch).putString("snapshot", snapshot.encode()).apply()
+        prefs.edit().putString("call_id", callId).putLong("epoch", epoch).putString("snapshot", snapshot.encode()).apply()
         Record(epoch, snapshot)
     }
 
-    fun load(): LiveContextSnapshot? = synchronized(lock) {
-        LiveContextSnapshot.decode(prefs.getString("snapshot", null))
+    private fun load(): LiveContextSnapshot? = LiveContextSnapshot.decode(prefs.getString("snapshot", null))
+
+    fun loadForCall(callId: String): LiveContextSnapshot? = synchronized(lock) {
+        if (prefs.getString("call_id", null) == callId) load() else null
     }
 
     fun saveVoice(epoch: Long, brief: String, turns: List<Pair<String, String>>) = synchronized(lock) {
@@ -107,9 +110,9 @@ internal class LiveContextStore(private val prefs: SharedPreferences) {
     }
 
     /** Worker updates remain current even after voice is hung up. */
-    fun recordAgentEvent(event: AgentEvent) = synchronized(lock) {
+    fun recordAgentEvent(event: AgentEvent, callId: String) = synchronized(lock) {
         if (!records(event)) return@synchronized
-        val current = load()?.takeIf { it.chatId == event.sessionId.value } ?: return@synchronized
+        val current = loadForCall(callId)?.takeIf { it.chatId == event.sessionId.value } ?: return@synchronized
         val next = when (event) {
             is TaskStarted -> current.copy(taskRequest = event.input.substringBefore("\n\nVoice conversation context:").take(2000), taskUpdate = "Working", question = "")
             is ThoughtUpdate -> current.copy(taskUpdate = event.compact.take(1800))

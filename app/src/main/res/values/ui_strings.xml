@@ -192,7 +192,7 @@
     <string name="ui_model_reasoning_effort">Model &amp; reasoning effort</string>
     <string name="ui_worker_changes_apply_to_new_chats">Worker changes apply to new chats.</string>
     <string name="ui_conversation">Conversation</string>
-    <string name="ui_live_context_explanation">Previous voice context is restored when you reconnect. New chats start fresh.</string>
+    <string name="ui_live_context_explanation">Each new call starts fresh. An automatic reconnect continues the current call.</string>
     <string name="ui_voice_context_cleared">Voice context cleared</string>
     <string name="ui_clear_voice_context">Clear voice context</string>
     <string name="ui_shortcuts">Shortcuts</string>
@@ -504,7 +504,7 @@
     <string name="ui_gpt_live_stopped_responding_to_speech">GPT-Live stopped responding to speech.</string>
     <string name="ui_gpt_live_connection_timed_out">GPT-Live connection timed out.</string>
     <string name="ui_gpt_live_could_not_connect">GPT-Live could not connect.</string>
-    <string name="ui_tap_gpt_live_to_reconnect_your_phone_task_has_been_kept">%1$s Tap GPT-Live to reconnect. Your phone task has been kept.</string>
+    <string name="ui_tap_gpt_live_to_reconnect_your_phone_task_has_been_kept">%1$s Tap GPT-Live to start a new call. You can follow your phone task in chat.</string>
     <string name="ui_gpt_live_could_not_connect_check_chatgpt_sign_in_and_try_again">GPT-Live could not connect. Check ChatGPT sign-in and try again.</string>
     <string name="ui_gpt_live_reported_a_session_error_end_the_call_and_try_again">GPT-Live reported a session error. End the call and try again.</string>
     <string name="ui_gpt_live_session_ended">GPT-Live session ended.</string>

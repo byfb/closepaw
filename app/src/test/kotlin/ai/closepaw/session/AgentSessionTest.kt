@@ -41,6 +41,19 @@ import org.junit.Test
 class AgentSessionTest {
 
         @Test
+        fun `a fresh voice request can retire a finished chat but cannot interrupt a busy one`() = runTest {
+                val session = buildSession(scope = this, captureDelayMs = 10L, llmDelayMs = 0L)
+                session.submit(Op.UserInput("existing task"))
+                assertThat(session.shutdownIfIdle()).isFalse()
+                assertThat(session.state.value).isEqualTo(SessionState.Running)
+
+                advanceTimeBy(1_000L)
+                assertThat(session.state.value).isEqualTo(SessionState.Idle)
+                assertThat(session.shutdownIfIdle()).isTrue()
+                assertThat(session.state.value).isEqualTo(SessionState.Shutdown)
+        }
+
+        @Test
         fun `shutdown from running emits session completed user stopped`() = runTest {
                 val session = buildSession(scope = this, captureDelayMs = 1_000L, llmDelayMs = 0L)
                 val events = mutableListOf<AgentEvent>()

@@ -1,9 +1,12 @@
 package ai.closepaw.voice
 
 import kotlinx.serialization.json.*
+import java.util.UUID
 
 /** The Codex GPT-Live v3 wire adapter. Kept separate from Android and task execution. */
 internal class LiveConversation {
+    // Shared by all transport connections for this call and its phone worker.
+    val callId = UUID.randomUUID().toString()
     data class Delegation(val id: String, val text: String)
     private val handled = linkedSetOf<String>()
     private val history = ArrayDeque<Pair<String, String>>()
@@ -45,6 +48,7 @@ internal class LiveConversation {
                 }
             }
             "delegation.created" -> {
+                if (initialBrief.isBlank() && pendingUser.isBlank()) return null
                 if (awaitingFreshUser) return null
                 val item = event.obj("item") ?: return null
                 if (item.string("type") != "delegation" || item.string("target") != "client") return null

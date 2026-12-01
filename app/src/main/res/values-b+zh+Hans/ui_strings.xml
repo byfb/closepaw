@@ -192,7 +192,7 @@
     <string name="ui_model_reasoning_effort">模型与推理强度</string>
     <string name="ui_worker_changes_apply_to_new_chats">执行助理的变更于新对话生效。</string>
     <string name="ui_conversation">对话</string>
-    <string name="ui_live_context_explanation">重新连线时会恢复之前的语音背景，新对话则从头开始。</string>
+    <string name="ui_live_context_explanation">每次启动都会开始新对话。通话中断线时，自动重连会接续当前对话。</string>
     <string name="ui_voice_context_cleared">已清除语音背景</string>
     <string name="ui_clear_voice_context">清除语音背景</string>
     <string name="ui_shortcuts">快捷方式</string>
@@ -504,7 +504,7 @@
     <string name="ui_gpt_live_stopped_responding_to_speech">GPT-Live 没有回应语音。</string>
     <string name="ui_gpt_live_connection_timed_out">GPT-Live 连线逾时。</string>
     <string name="ui_gpt_live_could_not_connect">GPT-Live 无法连线。</string>
-    <string name="ui_tap_gpt_live_to_reconnect_your_phone_task_has_been_kept">%1$s 点按 GPT-Live 即可重新连线。已保留手机任务。</string>
+    <string name="ui_tap_gpt_live_to_reconnect_your_phone_task_has_been_kept">%1$s 点按 GPT-Live 即可开始新通话。你可以在聊天中查看手机任务。</string>
     <string name="ui_gpt_live_could_not_connect_check_chatgpt_sign_in_and_try_again">无法连接 GPT-Live。请检查 ChatGPT 登录状态后再试。</string>
     <string name="ui_gpt_live_reported_a_session_error_end_the_call_and_try_again">GPT-Live 通话发生错误。请结束通话后再试。</string>
     <string name="ui_gpt_live_session_ended">GPT-Live 通话已结束。</string>

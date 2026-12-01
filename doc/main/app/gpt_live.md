@@ -5,7 +5,8 @@ on the Android device. Tap **GPT-Live** above the chat input, grant microphone
 access, and speak. The live model delegates phone tasks to the normal ClosePaw
 agent and speaks its questions and results. Mute and end-call controls remain in
 chat; the microphone foreground notification also offers **End voice** when
-notification permission is granted.
+notification permission is granted. Each time you start GPT-Live, it waits for
+your new request. This also applies to starts from a widget, shortcut, or tile.
 
 While another app is in front, a compact status pill appears by default. Tap it
 to open a floating summary with the latest task progress and live captions. The
@@ -209,24 +210,24 @@ noise strong enough to count as microphone activity may renew the idle timer.
 
 A bounded text handoff is saved locally: the initial user brief, up to 12 recent
 turns (8,000 characters total), the latest phone request, progress/result, and
-pending question. Automatic and manual reconnects restore this context. Worker
-updates continue to refresh it after voice ends. No raw audio, screenshots, or
-tool traces are kept in this handoff. The normal task history records delegated
+pending question. An automatic reconnect restores the handoff for the same call.
+Starting GPT-Live again gives it a new call ID, including after an app restart.
+Worker updates can refresh the previous handoff until another call starts.
+The handoff contains text only. The normal task history records delegated
 requests as ordinary agent inputs.
 
 **Settings → GPT-Live → Clear voice context** removes the handoff while voice is
 stopped. New chats, switching history conversations, and ChatGPT sign-out clear
 it too. A generation check prevents delayed saves from restoring cleared text.
-A different active chat cannot inherit the previous chat's handoff. After process
-death, saved progress is explicitly marked historical if there is no active
-worker; reconnecting never restarts that task automatically. This bounded handoff
-is not unlimited recall: put enduring preferences and background in custom
-instructions. Core Agent instructions also survive chat checkpoint reloads.
+A new call in the same chat starts with an empty handoff. A different active
+chat also gets its own handoff. Previous task results remain in chat history.
+For enduring preferences and background, use custom instructions. Core Agent
+instructions also survive chat checkpoint reloads.
 
-`AgentService.getOrCreateLiveSession()` reuses an active ChatGPT-backed session
-or creates one with the selected ChatGPT model (the preferred ChatGPT model when
-another provider is selected). It refuses to replace a running session belonging
-to another provider. Model selection in Settings is unchanged. The resolved model's
+`AgentService.getOrCreateLiveSession()` reuses a ChatGPT-backed session owned by
+the current call or creates one with the selected ChatGPT model (the preferred
+ChatGPT model when another provider is selected). If another task is busy, voice
+asks the user to stop it in chat or try again when it finishes. The resolved model's
 saved reasoning effort, approval settings, and perception settings are preserved.
 Running-task follow-ups become supplements. Each answer is matched to its
 pending question and input channel. A spoken approval grants the described
@@ -319,8 +320,8 @@ started voice; the spoken command “Please hang up”, tile, and summary contro
 all ended it without killing the app process. A spoken request opened Android Settings and produced a spoken
 completion. New tasks stayed folded; expanded summaries were checked in portrait
 and landscape with dark mode and enlarged text. A temporary emulator-network
-interruption exercised automatic reconnection. Manual reconnect testing recalled
-an earlier spoken fact without repeating it, including after process restart.
+interruption exercised automatic reconnection. In that earlier release, manual
+reconnect testing recalled an earlier spoken fact, including after process restart.
 These checks used the existing signed-in emulator and unchanged ProtonVPN
 configuration; physical-device audio behavior was not part of this acceptance.
 

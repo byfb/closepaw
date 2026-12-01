@@ -120,7 +120,7 @@ class AgentService : AccessibilityService() {
     fun getActiveSession(): AgentSession? = session
 
     /** Voice uses only the phone's ChatGPT credential and the ordinary session/approval pipeline. */
-    internal suspend fun getOrCreateLiveSession(): AgentSession {
+    internal suspend fun getOrCreateLiveSession(callId: String): AgentSession {
         liveSessionMutex.lock()
         try {
             check(isServiceActive) { "Accessibility is disconnected" }
@@ -138,7 +138,11 @@ class AgentService : AccessibilityService() {
                 return candidate
             }
             session?.takeUnless { it.state.value == ai.closepaw.protocol.SessionState.Shutdown }?.let {
-                return requireChatGpt(it)
+                val current = requireChatGpt(it)
+                if (current.liveCallId == callId) return current
+                if (!current.shutdownIfIdle()) throw ai.closepaw.voice.LiveVoiceException(
+                    "The phone is busy with another task. Stop it in chat or wait for it to finish before making a new phone request."
+                )
             }
             val settings = withContext(Dispatchers.IO) { AppSettingsStore(this@AgentService).load() }
             val model = catalog.resolveOrNull(settings.selectedModel)
@@ -159,11 +163,15 @@ class AgentService : AccessibilityService() {
                 withContext(Dispatchers.Default) {
                     created = AgentSession.create(config, this@AgentService, serviceScope,
                         authStore = AuthStoreHolder.get(applicationContext),
+                        liveCallId = callId,
                         visualizer = actionVisualizer, overlayTouchGate = getOverlayTouchGate())
                 }
                 val candidate = created!!
                 val competing = session?.takeUnless { it.state.value == ai.closepaw.protocol.SessionState.Shutdown }
                 if (competing != null) {
+                    if (competing.liveCallId != callId) throw ai.closepaw.voice.LiveVoiceException(
+                        "Another task is using the phone. Please try again when it finishes."
+                    )
                     candidate.submit(Op.Shutdown)
                     return requireChatGpt(competing)
                 }
@@ -397,6 +405,7 @@ class AgentService : AccessibilityService() {
         eventCollectorJob?.cancel()
 
         val recordingService = agentSession.getServices().recordingService
+        val liveCallId = agentSession.liveCallId
 
         eventCollectorJob =
                 serviceScope.launch {
@@ -405,8 +414,8 @@ class AgentService : AccessibilityService() {
                             if (ai.closepaw.voice.LiveVoiceRuntime.onAgentEvent(event)) {
                                 ai.closepaw.voice.GptLiveWidget.requestUpdate(applicationContext)
                             }
-                            if (ai.closepaw.voice.LiveContextStore.records(event)) withContext(Dispatchers.IO) {
-                                ai.closepaw.voice.LiveContextStore(applicationContext).recordAgentEvent(event)
+                            if (liveCallId != null && ai.closepaw.voice.LiveContextStore.records(event)) withContext(Dispatchers.IO) {
+                                ai.closepaw.voice.LiveContextStore(applicationContext).recordAgentEvent(event, liveCallId)
                             }
                             try {
                                 eventHandler.handleEvent(event, recordingService)
