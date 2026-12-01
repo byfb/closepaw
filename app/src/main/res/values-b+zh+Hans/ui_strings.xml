@@ -246,9 +246,9 @@
     <string name="ui_delete_memory">删除记忆吗？</string>
     <string name="ui_this_removes_the_file_the_agent_may_write_a_new_one_later">此文件将被删除。助理日后仍可写入新的记忆。</string>
     <string name="ui_user_memory">使用者记忆</string>
-    <string name="ui_facts_and_preferences_shared_across_every_session">所有对话共用的数据与偏好</string>
+    <string name="ui_facts_and_preferences_shared_across_every_session">你的偏好，例如“请用粤语回答我”</string>
     <string name="ui_device_memory">设备记忆</string>
-    <string name="ui_facts_pitfalls_and_verification_notes_about_this_device">此设备的数据、注意事项与验证纪录</string>
+    <string name="ui_facts_pitfalls_and_verification_notes_about_this_device">这部手机的设置，例如“默认浏览器是 Firefox”</string>
     <string name="ui_not_signed_in">尚未登录</string>
     <string name="ui_signing_in">登录中…</string>
     <string name="ui_finishing_up_with_openai">正在完成 OpenAI 验证…</string>

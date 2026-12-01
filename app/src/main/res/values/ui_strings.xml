@@ -246,9 +246,9 @@
     <string name="ui_delete_memory">Delete memory?</string>
     <string name="ui_this_removes_the_file_the_agent_may_write_a_new_one_later">This removes the file. The agent may write a new one later.</string>
     <string name="ui_user_memory">User Memory</string>
-    <string name="ui_facts_and_preferences_shared_across_every_session">Facts and preferences shared across every session</string>
+    <string name="ui_facts_and_preferences_shared_across_every_session">Your preferences, for example “Reply in Cantonese.”</string>
     <string name="ui_device_memory">Device Memory</string>
-    <string name="ui_facts_pitfalls_and_verification_notes_about_this_device">Facts, pitfalls, and verification notes about this device</string>
+    <string name="ui_facts_pitfalls_and_verification_notes_about_this_device">How this phone is set up, for example “Firefox is the default browser.”</string>
     <string name="ui_not_signed_in">Not signed in</string>
     <string name="ui_signing_in">Signing in...</string>
     <string name="ui_finishing_up_with_openai">Finishing up with OpenAI...</string>
