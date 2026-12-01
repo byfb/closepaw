@@ -299,6 +299,7 @@ this app is foreground") is visible.
 Eval hygiene still relies on two guarantees:
 
 - `remember_experience` is excluded from eval tool exposure by config.
+  The same configuration excludes `list_chat_sessions` and `search_chat_history` so a task cannot retrieve previous runs through either tool.
 - The eval bridge clears `files/memory` before each task launch.
 
 That keeps prompt recall empty at task start and prevents cross-task contamination during eval runs.

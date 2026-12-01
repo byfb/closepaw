@@ -94,6 +94,13 @@ class RunnerAdbTest(unittest.TestCase):
         self.assertIn("remember_experience", config.bridge.excluded_tools)
         self.assertTrue(config.bridge.clear_memory_before_task)
 
+        for config_name in ("default", "gpt54_never_succeeded"):
+            with self.subTest(config_name=config_name):
+                path = f"eval/config/{config_name}.yaml"
+                excluded = load_config_from_path(workspace_root, path).bridge.excluded_tools.split(",")
+                self.assertIn("list_chat_sessions", excluded)
+                self.assertIn("search_chat_history", excluded)
+
     def test_run_adb_uses_default_timeout(self) -> None:
         config = _runner_config(adb_serial="emulator-5554")
         completed = subprocess.CompletedProcess(args=["adb"], returncode=0, stdout="", stderr="")
