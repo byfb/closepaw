@@ -192,7 +192,11 @@
     <string name="ui_model_reasoning_effort">Model &amp; reasoning effort</string>
     <string name="ui_worker_changes_apply_to_new_chats">Worker changes apply to new chats.</string>
     <string name="ui_conversation">Conversation</string>
-    <string name="ui_live_context_explanation">Each new call starts fresh. An automatic reconnect continues the current call.</string>
+    <string name="ui_live_context_explanation">If you start GPT-Live again within 10 minutes of the previous start, you can choose to continue that conversation. After 10 minutes, you start fresh.</string>
+    <string name="ui_resume_voice_question">Would you like to continue where we left off? You can also tell me a new request.</string>
+    <string name="ui_resume_phone_question">Would you like to continue the unfinished phone task? You can also tell me a new request.</string>
+    <string name="ui_start_new_voice_chat">Start fresh</string>
+    <string name="ui_continue_voice_chat">Continue</string>
     <string name="ui_voice_context_cleared">Voice context cleared</string>
     <string name="ui_clear_voice_context">Clear voice context</string>
     <string name="ui_shortcuts">Shortcuts</string>

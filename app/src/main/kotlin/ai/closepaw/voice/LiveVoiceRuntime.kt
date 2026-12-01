@@ -20,6 +20,7 @@ data class LiveVoiceState(
     val audioInterrupted: Boolean = false,
     val connectionStage: String? = null,
     val hasPhoneTask: Boolean = false,
+    @get:StringRes val resumePrompt: Int? = null,
 ) {
     val running: Boolean get() = phase == LiveVoicePhase.Connecting || phase == LiveVoicePhase.Active
     val canReceiveSpeech: Boolean get() = phase == LiveVoicePhase.Active && !preview && !muted && !audioInterrupted

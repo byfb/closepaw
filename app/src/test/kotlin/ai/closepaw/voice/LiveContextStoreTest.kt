@@ -115,4 +115,106 @@ class LiveContextStoreTest {
         assertThat(restored.turns.size).isAtMost(12)
         assertThat(LiveContextSnapshot.decode("not json")).isNull()
     }
+
+    @Test fun `offer is measured from the manual start including the ten minute boundary`() {
+        val prefs = prefs()
+        val store = LiveContextStore(prefs)
+        val start = 500_000L
+        val original = store.begin("chat", "old", start)
+        store.saveVoice(original.epoch, "Open Music", emptyList())
+        store.begin("chat", "old", start + 590_000) // Same-call recovery.
+        store.recordAgentEvent(TaskStarted(SessionId("chat"), 1, "task", "Open Music"), "old")
+        val reopened = LiveContextStore(prefs)
+        assertThat(reopened.recentCall(start - 1, "chat")).isNull()
+        assertThat(reopened.recentCall(start + 600_000, "chat")?.callId).isEqualTo("old")
+        assertThat(reopened.recentCall(start + 600_001, "chat")).isNull()
+        assertThat(reopened.recentCall(start + 20, "different")).isNull()
+    }
+
+    @Test fun `only accepting the offer renews the window and returns the latest worker status`() {
+        val store = LiveContextStore(prefs())
+        val first = store.begin("chat", "call", 1_000)
+        store.saveVoice(first.epoch, "Open Music", emptyList())
+        val offer = store.recentCall(600_000, "chat")!!
+        assertThat(store.recentCall(601_001, null)).isNull() // An unanswered offer does not renew the window.
+        store.recordAgentEvent(TaskCompleted(SessionId("chat"), 1, "task", "Opened", TaskOutcome.GOAL_ACHIEVED), "call")
+        val resumed = store.resume(offer, "chat")!!
+        assertThat(resumed.snapshot.taskUpdate).contains("Opened")
+        store.saveVoice(first.epoch, "late write", emptyList())
+        assertThat(store.loadForCall("call")!!.brief).isEqualTo("Open Music")
+        assertThat(store.recentCall(1_200_000, "chat")).isNotNull()
+        assertThat(store.resume(offer, "chat")).isNull()
+    }
+
+    @Test fun `a cleared replaced or different chat invalidates consent`() {
+        val store = LiveContextStore(prefs())
+        val record = store.begin("chat", "call", 1_000)
+        store.saveVoice(record.epoch, "Open Music", emptyList())
+        val offer = store.recentCall(2_000, "chat")!!
+        assertThat(store.resume(offer, "other-chat")).isNull()
+        store.clear()
+        assertThat(store.resume(offer, null)).isNull()
+        val replacement = store.begin("chat", "new-call", 3_000)
+        store.saveVoice(replacement.epoch, "New topic", emptyList())
+        assertThat(store.resume(offer, "chat")).isNull()
+        assertThat(store.loadForCall("new-call")!!.brief).isEqualTo("New topic")
+    }
+
+    @Test fun `empty calls assistant greetings and old records without start times are ineligible`() {
+        val prefs = prefs()
+        val store = LiveContextStore(prefs)
+        val record = store.begin(null, "call", 1_000)
+        assertThat(store.recentCall(2_000, null)).isNull()
+        store.saveVoice(record.epoch, "", listOf("assistant" to "Hello"))
+        assertThat(store.recentCall(2_000, null)).isNull()
+        store.saveVoice(record.epoch, "", listOf("user" to "A question"))
+        assertThat(store.recentCall(2_000, null)).isNotNull()
+        prefs.edit().remove("started_at").apply()
+        assertThat(store.recentCall(2_000, null)).isNull()
+    }
+
+    @Test fun `confirmed retry belongs to the offered failed task and checks what the user already did`() {
+        val store = LiveContextStore(prefs())
+        val chat = SessionId("chat")
+        store.begin(chat.value, "call", 1_000)
+        store.recordAgentEvent(TaskStarted(chat, 1, "old", "Open Music"), "call")
+        store.recordAgentEvent(TaskCompleted(chat, 2, "old", "App missing", TaskOutcome.TASK_IMPOSSIBLE), "call")
+        val offer = store.recentCall(2_000, chat.value)!!
+        assertThat(offer.unfinishedTaskId).isEqualTo("old")
+        val accepted = store.resume(offer, chat.value)!!
+        val input = store.attachUnfinishedTask("call", "old", accepted.epoch, chat.value)!!.continuationInput()
+        assertThat(input).startsWith("Open Music\n")
+        assertThat(input).contains("Check the current phone state first")
+        assertThat(input).contains("App missing")
+        store.recordAgentEvent(TaskStarted(chat, 3, "different", "Another request"), "call")
+        assertThat(store.attachUnfinishedTask("call", "old", accepted.epoch, chat.value)).isNull()
+    }
+
+    @Test fun `a task finished or stopped during the offer can be discussed without restarting it`() {
+        for (outcome in listOf(TaskOutcome.GOAL_ACHIEVED, TaskOutcome.USER_STOPPED)) {
+            val store = LiveContextStore(prefs())
+            val chat = SessionId("chat")
+            store.begin(chat.value, "call", 1_000)
+            store.recordAgentEvent(TaskStarted(chat, 1, "old", "Open Music"), "call")
+            val offer = store.recentCall(2_000, chat.value)!!
+            store.recordAgentEvent(TaskCompleted(chat, 2, "old", "Finished", outcome), "call")
+            val saved = store.resume(offer, chat.value)!!
+            assertThat(saved.snapshot.outcome).isEqualTo(outcome)
+            assertThat(saved.snapshot.unfinishedTaskId).isNull()
+            assertThat(store.attachUnfinishedTask("call", "old", saved.epoch, "other-chat")).isNull()
+            assertThat(store.loadForCall("call")!!.chatId).isEqualTo(chat.value)
+        }
+    }
+
+    @Test fun `a text task in the same worker cannot become the previous voice action`() {
+        val store = LiveContextStore(prefs())
+        val chat = SessionId("chat")
+        store.begin(chat.value, "call", 1_000)
+        store.recordAgentEvent(TaskStarted(chat, 1, "voice", "Open Music"), "call")
+        store.recordAgentEvent(TaskCompleted(chat, 2, "voice", "Opened", TaskOutcome.GOAL_ACHIEVED), "call")
+        store.recordAgentEvent(TaskStarted(chat, 3, "typed", "Open Settings"), "call", fromLiveVoice = false)
+        val offer = store.recentCall(2_000, chat.value)!!
+        assertThat(offer.unfinishedTaskId).isNull()
+        assertThat(store.resume(offer, chat.value)!!.snapshot.taskRequest).isEqualTo("Open Music")
+    }
 }

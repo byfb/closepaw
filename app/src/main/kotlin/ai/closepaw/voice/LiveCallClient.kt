@@ -39,6 +39,8 @@ internal class LiveCallClient(
         private val INSTRUCTIONS = """
             You are ClosePaw's live voice assistant on this Android phone.
             Start each new call by listening for the user's current request.
+            If the phone offers to continue a recent conversation, ask the supplied question and wait.
+            Android handles the choice to continue or start fresh. Treat a different request as a new topic.
             Delegate requests to operate the phone or inspect apps to the client agent. The client can
             run Android accessibility tools, ask the user questions, and return progress and results.
             Include the user's exact request and relevant conversation context when delegating.

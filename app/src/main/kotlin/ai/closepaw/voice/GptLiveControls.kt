@@ -122,6 +122,13 @@ fun GptLiveControls(onRunningChanged: (Boolean) -> Unit, modifier: Modifier = Mo
                 }
             }
         }
+        state.resumePrompt?.let { prompt ->
+            Text(strings.getString(prompt), modifier = Modifier.padding(horizontal = 12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { service?.answerResume(false) }) { Text(strings.getString(R.string.ui_start_new_voice_chat)) }
+                TextButton(onClick = { service?.answerResume(true) }) { Text(strings.getString(R.string.ui_continue_voice_chat)) }
+            }
+        }
         if (state.running && state.transcript.isNotBlank()) {
             Text(state.transcript, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -120,7 +120,7 @@ class AgentService : AccessibilityService() {
     fun getActiveSession(): AgentSession? = session
 
     /** Voice uses only the phone's ChatGPT credential and the ordinary session/approval pipeline. */
-    internal suspend fun getOrCreateLiveSession(callId: String): AgentSession {
+    internal suspend fun getOrCreateLiveSession(callId: String, replaceIdle: Boolean = true): AgentSession {
         liveSessionMutex.lock()
         try {
             check(isServiceActive) { "Accessibility is disconnected" }
@@ -140,7 +140,7 @@ class AgentService : AccessibilityService() {
             session?.takeUnless { it.state.value == ai.closepaw.protocol.SessionState.Shutdown }?.let {
                 val current = requireChatGpt(it)
                 if (current.liveCallId == callId) return current
-                if (!current.shutdownIfIdle()) throw ai.closepaw.voice.LiveVoiceException(
+                if (!replaceIdle || !current.shutdownIfIdle()) throw ai.closepaw.voice.LiveVoiceException(
                     "The phone is busy with another task. Stop it in chat or wait for it to finish before making a new phone request."
                 )
             }
@@ -414,8 +414,11 @@ class AgentService : AccessibilityService() {
                             if (ai.closepaw.voice.LiveVoiceRuntime.onAgentEvent(event)) {
                                 ai.closepaw.voice.GptLiveWidget.requestUpdate(applicationContext)
                             }
-                            if (liveCallId != null && ai.closepaw.voice.LiveContextStore.records(event)) withContext(Dispatchers.IO) {
-                                ai.closepaw.voice.LiveContextStore(applicationContext).recordAgentEvent(event, liveCallId)
+                            if (liveCallId != null && ai.closepaw.voice.LiveContextStore.records(event)) {
+                                val fromVoice = agentSession.getServices().questionRouting.fromLiveVoice
+                                withContext(Dispatchers.IO) {
+                                    ai.closepaw.voice.LiveContextStore(applicationContext).recordAgentEvent(event, liveCallId, fromVoice)
+                                }
                             }
                             try {
                                 eventHandler.handleEvent(event, recordingService)

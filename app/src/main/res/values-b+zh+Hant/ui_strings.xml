@@ -192,7 +192,11 @@
     <string name="ui_model_reasoning_effort">模型與推理強度</string>
     <string name="ui_worker_changes_apply_to_new_chats">執行助理的變更於新對話生效。</string>
     <string name="ui_conversation">對話</string>
-    <string name="ui_live_context_explanation">每次啟動都會開始新對話。通話中斷線時，自動重連會接續當前對話。</string>
+    <string name="ui_live_context_explanation">距離上次開啟 GPT-Live 10 分鐘內，你可以選擇接續上一段對話。超過 10 分鐘就會開始新對話。</string>
+    <string name="ui_resume_voice_question">想繼續剛才的話題嗎？你也可以直接告訴我新的要求。</string>
+    <string name="ui_resume_phone_question">想繼續剛才未完成的手機操作嗎？你也可以直接告訴我新的要求。</string>
+    <string name="ui_start_new_voice_chat">開始新對話</string>
+    <string name="ui_continue_voice_chat">繼續</string>
     <string name="ui_voice_context_cleared">已清除語音背景</string>
     <string name="ui_clear_voice_context">清除語音背景</string>
     <string name="ui_shortcuts">捷徑</string>

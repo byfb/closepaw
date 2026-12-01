@@ -5,8 +5,11 @@ on the Android device. Tap **GPT-Live** above the chat input, grant microphone
 access, and speak. The live model delegates phone tasks to the normal ClosePaw
 agent and speaks its questions and results. Mute and end-call controls remain in
 chat; the microphone foreground notification also offers **End voice** when
-notification permission is granted. Each time you start GPT-Live, it waits for
-your new request. This also applies to starts from a widget, shortcut, or tile.
+notification permission is granted. If you open GPT-Live within 10 minutes of the
+previous call's start and there was a topic, it asks whether to continue.
+Say **continue**, choose **Continue** on screen, or give a new request. You can
+also say **no** or choose **Start fresh**. A later start opens a new conversation.
+The same choice applies to the app, widget, accessibility button, shortcut and tile.
 
 While another app is in front, a compact status pill appears by default. Tap it
 to open a floating summary with the latest task progress and live captions. The
@@ -218,16 +221,22 @@ noise strong enough to count as microphone activity may renew the idle timer.
 A bounded text handoff is saved locally: the initial user brief, up to 12 recent
 turns (8,000 characters total), the latest phone request, progress/result, and
 pending question. An automatic reconnect restores the handoff for the same call.
-Starting GPT-Live again gives it a new call ID, including after an app restart.
-Worker updates can refresh the previous handoff until another call starts.
+On a manual start, only an explicit choice to continue restores the handoff and
+reattaches its worker. The worker asks any outstanding question or approval
+separately. If there was an unfinished phone task, the offer asks specifically
+about continuing it. On consent, an interrupted or failed task checks the current
+phone state and continues the remaining work. Active tasks stay attached and
+completed tasks keep their result. Starting fresh gives voice a new call ID. Worker updates,
+automatic reconnects and hanging up during the offer leave the original
+10-minute window in place. The stored start time also applies after an app restart.
 The handoff contains text only. The normal task history records delegated
 requests as ordinary agent inputs.
 
 **Settings → GPT-Live → Clear voice context** removes the handoff while voice is
 stopped. New chats, switching history conversations, and ChatGPT sign-out clear
 it too. A generation check prevents delayed saves from restoring cleared text.
-A new call in the same chat starts with an empty handoff. A different active
-chat also gets its own handoff. Previous task results remain in chat history.
+Choosing **Start fresh** in the same chat starts with an empty handoff. A
+different active chat also gets its own handoff. Previous task results remain in chat history.
 For enduring preferences and background, use custom instructions. Core Agent
 instructions also survive chat checkpoint reloads.
 
