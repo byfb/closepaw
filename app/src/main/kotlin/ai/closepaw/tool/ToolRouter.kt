@@ -91,6 +91,7 @@ class ToolRouter(
 
         val tool = registry.get(toolName) ?: return failPreparation("Unknown tool: $toolName")
         val invocation = try {
+            if (!tool.isAvailable) return failPreparation("Tool is disabled: $toolName")
             val validation = tool.validate(params)
             if (validation is ValidationResult.Invalid)
                 return failPreparation("Validation failed: ${validation.errors.joinToString(", ")}")

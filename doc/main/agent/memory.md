@@ -17,6 +17,14 @@ the in-session layer.
 
 ## Cross-Session Memory (Overview)
 
+For questions about earlier conversations, the agent can look up saved ClosePaw chats on demand. All three tools skip the current conversation.
+
+- `list_chat_sessions` returns up to eight session IDs, newest first.
+- `search_chat_history` requires a literal phrase and optionally a session ID. It returns up to four matching sessions with one short preview per session and a cursor for reading around the match. Both discovery tools accept `next_offset` as `offset` for the next page.
+- `read_chat` takes a session ID and an optional cursor. It opens the latest visible messages or jumps to a search hit. Each page has up to four passages and 1,200 escaped UTF-8 bytes of text. Messages appear in conversation order with their speaker and time. A distinct saved summary can appear as a labeled preface. Partial passages are marked, and `older_cursor` and `newer_cursor` continue in either direction, including inside long messages. Tool activity, reasoning and screen data are excluded.
+
+**Settings → Memory → Allow the agent to read past chats** controls all three tools and defaults to on. Turning it off takes effect for subsequent calls in the current session.
+
 Memory V2 keeps long-term memory deliberately small and deterministic:
 
 - `user.md` stores cross-app user facts and preferences.
@@ -295,6 +303,7 @@ this app is foreground") is visible.
 Eval hygiene still relies on two guarantees:
 
 - `remember_experience` is excluded from eval tool exposure by config.
+  The same configuration excludes `list_chat_sessions`, `search_chat_history` and `read_chat` to keep previous runs out of the task context.
 - The eval bridge clears `files/memory` before each task launch.
 
 That keeps prompt recall empty at task start and prevents cross-task contamination during eval runs.

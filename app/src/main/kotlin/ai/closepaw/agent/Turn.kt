@@ -378,7 +378,7 @@ class Turn(
 
     private fun resolveRecoverableToolNames(): Set<String> {
         return toolRegistry.getNames().filterTo(mutableSetOf()) { name ->
-            allowedToolNames?.contains(name) != false
+            toolRegistry.get(name)?.isAvailable == true && allowedToolNames?.contains(name) != false
         }
     }
 

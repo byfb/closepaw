@@ -132,6 +132,7 @@ class ToolRegistry {
      */
     fun generateResponsesApiTools(filter: ((ToolSpec) -> Boolean)? = null): List<FunctionTool> {
         return tools.values
+            .filter { it.isAvailable }
             .filter { filter?.invoke(it) != false }
             .map { tool ->
                 val parameters = FunctionTool.Parameters.builder()

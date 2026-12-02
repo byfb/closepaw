@@ -66,6 +66,8 @@ class AppSettingsState(
         private set
     var browserScriptEnabled by mutableStateOf(AppSettingsStore.DEFAULT_BROWSER_SCRIPT_ENABLED)
         private set
+    var chatHistoryEnabled by mutableStateOf(AppSettingsStore.DEFAULT_CHAT_HISTORY_ENABLED)
+        private set
     var approvalMode by mutableStateOf(AppSettingsStore.DEFAULT_APPROVAL_MODE)
         private set
 
@@ -94,6 +96,7 @@ class AppSettingsState(
         platformMode = settings.platformMode
         traceEnabled = settings.traceEnabled
         browserScriptEnabled = settings.browserScriptEnabled
+        chatHistoryEnabled = settings.chatHistoryEnabled
         openaiBaseUrl = settings.openaiBaseUrl
         otherBaseUrl = settings.otherBaseUrl
         otherModelId = settings.otherModelId
@@ -171,6 +174,11 @@ class AppSettingsState(
     fun updatePerceptionMode(value: String) {
         perceptionMode = value
         store.savePerceptionMode(value)
+    }
+
+    fun updateChatHistoryEnabled(value: Boolean) {
+        store.saveChatHistoryEnabled(value)
+        chatHistoryEnabled = value
     }
 
     fun updatePlatformMode(value: PlatformMode) {

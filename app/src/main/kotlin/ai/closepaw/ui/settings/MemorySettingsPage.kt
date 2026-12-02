@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +29,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.closepaw.ui.theme.PageMastheadDrillDown
 import ai.closepaw.ui.theme.closePaw
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.Role
 
 internal const val MEMORY_SETTINGS_BANNER_TAG = "memory-settings-banner"
 internal const val MEMORY_SETTINGS_USER_ROW_TAG = "memory-settings-user-row"
@@ -47,6 +52,8 @@ internal fun MemorySettingsPage(
     gate: MemoryEditGate,
     onBack: () -> Unit,
     onClose: () -> Unit,
+    chatHistoryEnabled: Boolean = true,
+    onChatHistoryEnabledChange: (Boolean) -> Unit = {},
 ) {
     val strings = uiResources()
     var openScopeWire by rememberSaveable { mutableStateOf<String?>(null) }
@@ -97,6 +104,16 @@ internal fun MemorySettingsPage(
                 subtitle = strings.getString(R.string.ui_facts_pitfalls_and_verification_notes_about_this_device),
                 onClick = { openScopeWire = MemoryScope.DEVICE.wireValue },
                 modifier = Modifier.testTag(MEMORY_SETTINGS_DEVICE_ROW_TAG),
+            )
+
+            ListItem(
+                headlineContent = { Text(strings.getString(R.string.ui_allow_past_chats)) },
+                trailingContent = { Switch(checked = chatHistoryEnabled, onCheckedChange = null) },
+                modifier = Modifier.toggleable(
+                    value = chatHistoryEnabled,
+                    role = Role.Switch,
+                    onValueChange = onChatHistoryEnabledChange,
+                ),
             )
 
             Spacer(modifier = Modifier.height(16.dp))

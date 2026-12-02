@@ -153,6 +153,7 @@
     <string name="ui_try_a_different_search_or_filter">Try a different search or filter.</string>
     <string name="ui_sensitive_app">Sensitive app</string>
     <string name="ui_memory">Memory</string>
+    <string name="ui_allow_past_chats">Allow the agent to read past chats</string>
     <string name="ui_skill">Skill</string>
     <string name="ui_permanently_restricted">Permanently restricted</string>
     <string name="ui_collapse_app_details">Collapse app details</string>

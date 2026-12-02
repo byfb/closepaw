@@ -46,6 +46,19 @@ class AppSettingsStoreTest {
     }
 
     @Test
+    fun `past chat access defaults on and follows settings changes across instances`() {
+        val reader = AppSettingsStore(context)
+        val ui = AppSettingsState(AppSettingsStore(context)).apply { load() }
+        assertThat(ui.chatHistoryEnabled).isTrue()
+        ui.updateChatHistoryEnabled(false)
+        assertThat(reader.loadChatHistoryEnabled()).isFalse()
+        val reopened = AppSettingsState(AppSettingsStore(context)).apply { load() }
+        assertThat(reopened.chatHistoryEnabled).isFalse()
+        reopened.updateChatHistoryEnabled(true)
+        assertThat(reader.loadChatHistoryEnabled()).isTrue()
+    }
+
+    @Test
     fun `voice preferences survive reload independently of worker model and effort`() {
         val state = AppSettingsState(AppSettingsStore(context))
         state.load()

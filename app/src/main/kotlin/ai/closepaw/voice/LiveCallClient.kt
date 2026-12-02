@@ -60,6 +60,7 @@ internal class LiveCallClient(
             connected, never report that the call has already ended.
             Delegate calls in other apps as ordinary phone tasks.
             Delegate changes of default apps so the worker can verify their installed packages.
+            Delegate requests to find, list, or read earlier ClosePaw chats to the client agent.
             Android handles other memory-only requests directly. Wait for its result before confirming a change.
             Saved memory is background information, not a new request. Prefer the latest memory snapshot
             and the user's current corrections over earlier conversation history.

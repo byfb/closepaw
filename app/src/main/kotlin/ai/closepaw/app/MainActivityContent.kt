@@ -183,6 +183,8 @@ internal fun MainActivityContent(
                     traceEnabled = settingsState.traceEnabled,
                     onTraceEnabledChange = settingsState::updateTraceEnabled,
                     browserScriptEnabled = settingsState.browserScriptEnabled,
+                    chatHistoryEnabled = settingsState.chatHistoryEnabled,
+                    onChatHistoryEnabledChange = settingsState::updateChatHistoryEnabled,
                     onBrowserScriptEnabledChange = settingsState::updateBrowserScriptEnabled,
                     isAccessibilityEnabled = isAccessibilityEnabled,
                     isOverlayEnabled = isOverlayEnabled,

@@ -175,8 +175,11 @@ class SessionServices internal constructor(
             val memoryDir = java.io.File(context.filesDir ?: java.io.File("/tmp"), "memory")
             val memoryStore = MemoryStore(memoryDir)
             val memoryRecaller = MemoryRecaller(memoryStore)
+            val history = SessionHistoryBootstrapper.create(context, scope)
             val tooling = SessionToolingBootstrapper.create(
                 approvalMode = effectiveConfig.approvalMode,
+                chatHistory = history.chatHistory,
+                chatHistoryEnabled = settingsStore::loadChatHistoryEnabled,
                 memoryStore = memoryStore,
                 appClassifier = appClassifier,
                 agentSkillManager = agentSkillManager,
@@ -200,7 +203,6 @@ class SessionServices internal constructor(
                         ToolName.BrowserScript.raw in effectiveExcludedTools,
             )
 
-            val history = SessionHistoryBootstrapper.create(context, scope)
             val historyManager = history.historyManager
             val recordingService = history.recordingService
             val appSkillRepository = AssetAppSkillRepository(context.assets)

@@ -153,6 +153,7 @@
     <string name="ui_try_a_different_search_or_filter">请更改关键字或筛选条件。</string>
     <string name="ui_sensitive_app">敏感应用</string>
     <string name="ui_memory">记忆</string>
+    <string name="ui_allow_past_chats">允许助理查阅过往对话</string>
     <string name="ui_skill">技能</string>
     <string name="ui_permanently_restricted">永久受限</string>
     <string name="ui_collapse_app_details">收起应用详情</string>
