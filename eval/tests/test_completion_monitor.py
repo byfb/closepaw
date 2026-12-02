@@ -49,9 +49,9 @@ class CompletedPatternTest(unittest.TestCase):
         line = '02-17 12:00:00.000  1234  5678 I AgentService: Task completed'
         self.assertIsNotNone(COMPLETED_PATTERN.search(line))
 
-    def test_session_completed_emitted(self) -> None:
+    def test_session_completed_event_without_a_reason_is_ignored(self) -> None:
         line = 'AgentSession: Emitted event: SessionCompleted'
-        self.assertIsNotNone(COMPLETED_PATTERN.search(line))
+        self.assertIsNone(COMPLETED_PATTERN.search(line))
 
     def test_unrelated_line(self) -> None:
         line = 'AgentService: Starting task'
@@ -170,13 +170,16 @@ class LogcatCompletionMonitorTest(unittest.TestCase):
             logcat = Path(tmp) / "logcat.log"
             logcat.write_text(
                 "AudioService: reason: volume_controller\n"
-                "AgentSession: Emitted event: SessionCompleted\n",
+                "AgentSession: Emitted event: SessionCompleted\n"
+                "AgentService: Session completed: previous, reason: USER_STOPPED\n"
+                "AgentSession: Emitted event: TaskCompleted\n",
                 encoding="utf-8",
             )
             monitor = LogcatCompletionMonitor(max_wait_seconds=1, poll_interval_seconds=0.01)
             result = monitor.wait(logcat)
             self.assertEqual(result.bridge_status, "completed")
             self.assertIsNone(result.agent_completion_reason)
+            self.assertEqual(result.matched_line, "AgentSession: Emitted event: TaskCompleted")
 
 
 if __name__ == "__main__":
