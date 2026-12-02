@@ -5,6 +5,7 @@ import ai.closepaw.ui.theme.uiResources
 import ai.closepaw.R
 
 import ai.closepaw.agent.cognition.prompt.AssetAppSkillRepository
+import ai.closepaw.app.AppSettingsStore
 import ai.closepaw.app.MemoryEditGate
 import ai.closepaw.memory.MemoryScope
 import ai.closepaw.memory.MemoryStore
@@ -82,20 +83,22 @@ import androidx.compose.ui.unit.dp
 import ai.closepaw.protocol.ApprovalMode
 import ai.closepaw.protocol.AppTier
 import ai.closepaw.tool.AppClassifier
+import ai.closepaw.tool.SetOverrideResult
 import ai.closepaw.ui.theme.closePaw
 import ai.closepaw.ui.theme.foldedPaper
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class AppFilter(@androidx.annotation.StringRes val label: Int) {
-    All(R.string.ui_all),
-    Allow(R.string.ui_allow),
-    Ask(R.string.ui_ask),
-    Reject(R.string.ui_reject),
+private enum class AppFilter(@androidx.annotation.StringRes val label: Int, val tier: AppTier?) {
+    All(R.string.ui_all, null),
+    Allow(R.string.ui_filter_allowed_apps, AppTier.NORMAL),
+    Ask(R.string.ui_filter_ask_apps, AppTier.CAUTIOUS),
+    Reject(R.string.ui_filter_rejected_apps, AppTier.BLOCKED),
 }
 
 internal const val APP_ROW_TRAILING_CHEVRON_TAG = "app-row-trailing-chevron"
@@ -172,7 +175,9 @@ internal fun AppAccessSettingsPage(
     }
 
     var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf(AppFilter.All) }
+    val appContext = context.applicationContext
+    val settingsStore = remember(appContext) { AppSettingsStore(appContext) }
+    var filter by remember(settingsStore) { mutableStateOf(settingsStore.loadAppAccessFilter()) }
     val expandedPackages = remember { mutableStateMapOf<String, Boolean>() }
     // Per-package one-shot nonce: bumped whenever "+ Memory" creates a fresh
     // file, threaded into MemoryFileEditor so the editor lands in EDIT
@@ -184,8 +189,15 @@ internal fun AppAccessSettingsPage(
     val locked by gate.memoryEditLocked.collectAsStateWithLifecycle()
 
     val commitTier: (String, AppTier) -> Unit = { pkg, tier ->
-        coroutineScope.launch(Dispatchers.IO) {
-            appClassifier.setOverride(pkg, tier)
+        // Enter the write queue during the tap so a second tap or Back cannot overtake it.
+        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (appClassifier.setOverride(pkg, tier) == SetOverrideResult.SaveFailed) {
+                Toast.makeText(
+                    appContext,
+                    strings.getString(R.string.ui_app_access_save_failed),
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
         }
     }
 
@@ -290,7 +302,10 @@ internal fun AppAccessSettingsPage(
                 )
             }
             SearchField(query = query, onQueryChange = { query = it })
-            FilterChipsRow(selected = filter, onSelect = { filter = it })
+            FilterChipsRow(selected = filter, onSelect = {
+                settingsStore.saveAppAccessFilter(it)
+                filter = it
+            })
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -304,12 +319,13 @@ internal fun AppAccessSettingsPage(
                 )
             }
             is AppRowsState.Loaded -> {
-                val filtered = remember(state.rows, overrides, query, filter) {
-                    filterRows(state.rows, appClassifier, query.trim(), filter)
+                val filtered = remember(state.rows, appClassifier, overrides, query, filter) {
+                    filterRows(state.rows, appClassifier, overrides, query.trim(), filter)
                 }
                 AppList(
                     rows = filtered,
                     classifier = appClassifier,
+                    overrides = overrides,
                     summaries = summaries,
                     expanded = expandedPackages,
                     startInEditNonces = startInEditNonces,
@@ -318,7 +334,7 @@ internal fun AppAccessSettingsPage(
                     onToggleExpand = { pkg ->
                         expandedPackages[pkg] = !(expandedPackages[pkg] ?: false)
                     },
-                    onPickTier = { pkg, tier -> commitTier(pkg, tier) },
+                    onPickTier = commitTier,
                     onAddMemory = onAddMemory,
                     onOpenFullMemoryEditor = { pkg -> openFullMemoryPackage = pkg },
                     onMemoryPresenceChanged = onMemoryPresenceChanged,
@@ -375,12 +391,12 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
 }
 
 @Composable
-private fun FilterChipsRow(selected: AppFilter, onSelect: (AppFilter) -> Unit) {
+private fun FilterChipsRow(selected: AppTier?, onSelect: (AppTier?) -> Unit) {
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         AppFilter.entries.forEachIndexed { index, filter ->
             SegmentedButton(
-                selected = selected == filter,
-                onClick = { onSelect(filter) },
+                selected = selected == filter.tier,
+                onClick = { onSelect(filter.tier) },
                 shape = SegmentedButtonDefaults.itemShape(
                     index = index,
                     count = AppFilter.entries.size,
@@ -495,6 +511,7 @@ private fun AppAccessNoticeCard(
 private fun AppList(
     rows: List<AppRow>,
     classifier: AppClassifier,
+    overrides: Map<String, AppTier>,
     summaries: Map<String, AppContentSummary>,
     expanded: Map<String, Boolean>,
     startInEditNonces: Map<String, String>,
@@ -533,7 +550,7 @@ private fun AppList(
                 val summary = summaries[pkg] ?: AppContentSummary.NONE
                 AppRowItem(
                     row = row,
-                    effectiveTier = classifier.classify(pkg),
+                    effectiveTier = classifier.classify(pkg, overrides),
                     isBundledBlocked = isBundledBlocked,
                     summary = summary,
                     isExpanded = expanded[pkg] ?: false,
@@ -960,22 +977,15 @@ internal fun SegmentChip(
 private fun filterRows(
     rows: List<AppRow>,
     classifier: AppClassifier,
+    overrides: Map<String, AppTier>,
     query: String,
-    filter: AppFilter,
+    filter: AppTier?,
 ): List<AppRow> {
     val q = query.lowercase()
     return rows.filter { row ->
         val matchesQuery = q.isEmpty() ||
             row.info.label.lowercase().contains(q) ||
             row.info.packageName.lowercase().contains(q)
-        if (!matchesQuery) return@filter false
-
-        val pkg = row.info.packageName
-        when (filter) {
-            AppFilter.All -> true
-            AppFilter.Allow -> classifier.classify(pkg) == AppTier.NORMAL
-            AppFilter.Ask -> classifier.classify(pkg) == AppTier.CAUTIOUS
-            AppFilter.Reject -> classifier.classify(pkg) == AppTier.BLOCKED
-        }
+        matchesQuery && (filter == null || classifier.classify(row.info.packageName, overrides) == filter)
     }
 }

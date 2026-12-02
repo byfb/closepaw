@@ -8,9 +8,12 @@ import android.content.SharedPreferences
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import java.util.concurrent.atomic.AtomicReference
@@ -136,6 +139,32 @@ class AppClassifierOverrideTest {
     // ===== Concurrency =====
 
     @Test
+    fun `leaving settings during queued saves keeps the last tap for each app`() = runTest {
+        val diskReady = CompletableDeferred<Unit>()
+        val saved = mutableListOf<Map<String, AppTier>>()
+        val classifier = AppClassifier(emptyMap(), onUserOverridesChanged = {
+            diskReady.await()
+            saved.add(it)
+        })
+
+        val taps = listOf("com.a" to AppTier.NORMAL, "com.b" to AppTier.NORMAL, "com.a" to AppTier.BLOCKED)
+        val jobs = taps.map { (pkg, tier) ->
+            launch(start = CoroutineStart.UNDISPATCHED) { classifier.setOverride(pkg, tier) }
+        }
+        val beforeSave = classifier.userOverrides.value
+        jobs.forEach { it.cancel() }
+        diskReady.complete(Unit)
+        jobs.forEach { it.join() }
+
+        assertThat(beforeSave).isEmpty()
+        assertThat(saved).hasSize(3)
+        val reopened = AppClassifier(emptyMap(), initialUserOverrides = saved.last())
+        assertThat(reopened.classify("com.a")).isEqualTo(AppTier.BLOCKED)
+        assertThat(reopened.classify("com.b")).isEqualTo(AppTier.NORMAL)
+        assertThat(classifier.userOverrides.value).isEqualTo(saved.last())
+    }
+
+    @Test
     fun `concurrent setOverride for different packages preserves final persisted snapshot`() = runTest {
         val persisted = AtomicReference<Map<String, AppTier>>(emptyMap())
         val classifier = AppClassifier(
@@ -208,6 +237,22 @@ class AppClassifierOverrideTest {
         assertThat(reloaded).isEqualTo(classifier.userOverrides.value)
     }
 
+    @Test
+    fun `a failed disk commit keeps the previous tier and the choice can be retried`() = runBlocking {
+        val context = mockContextWithPrefs(mutableMapOf())
+        val store = AppSettingsStore(context)
+        val classifier = AppClassifier(emptyMap(), onUserOverridesChanged = store::saveUserAppOverrides)
+        val editor = context.getSharedPreferences("agent_prefs", Context.MODE_PRIVATE).edit()
+        every { editor.commit() } returns false
+
+        assertThat(classifier.setOverride("com.a", AppTier.NORMAL)).isEqualTo(SetOverrideResult.SaveFailed)
+        assertThat(classifier.classify("com.a")).isEqualTo(AppTier.CAUTIOUS)
+
+        every { editor.commit() } returns true
+        assertThat(classifier.setOverride("com.a", AppTier.NORMAL)).isEqualTo(SetOverrideResult.Accepted)
+        assertThat(AppSettingsStore(context).loadUserAppOverrides()).isEqualTo(classifier.userOverrides.value)
+    }
+
     private fun mockContextWithPrefs(backing: MutableMap<String, Any?>): Context {
         val prefs = fakePrefs(backing)
         return mockk(relaxed = true) {
@@ -217,6 +262,7 @@ class AppClassifierOverrideTest {
 
     private fun fakePrefs(backing: MutableMap<String, Any?>): SharedPreferences {
         val editor = mockk<SharedPreferences.Editor>(relaxed = true)
+        every { editor.commit() } returns true
         every { editor.putString(any(), any()) } answers {
             backing[firstArg()] = secondArg<String?>()
             editor

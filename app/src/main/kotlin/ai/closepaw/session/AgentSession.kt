@@ -14,12 +14,13 @@ import ai.closepaw.platform.OverlayTouchGate
 import ai.closepaw.platform.PlatformFactory
 import ai.closepaw.protocol.*
 import ai.closepaw.tool.AppClassifierHolder
+import ai.closepaw.tool.SetOverrideResult
 import ai.closepaw.trace.TraceRecorderFactory
 import ai.closepaw.ui.overlay.visualizer.ActionVisualizerManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Why the session is shutting down — drives [SessionEndReason] in the emitted event. */
 enum class ShutdownCause {
@@ -47,7 +49,8 @@ private constructor(
         private val config: SessionConfig,
         private val service: AccessibilityService,
         private val scope: CoroutineScope,
-        private val services: SessionServices
+        private val services: SessionServices,
+        internal val liveCallId: String? = null,
 ) {
     companion object {
         private const val TAG = "AgentSession"
@@ -66,6 +69,7 @@ private constructor(
                 baseUrlOverrides: Map<ai.closepaw.llm.LLMProvider, String> = emptyMap(),
                 visualizer: ActionVisualizerManager? = null,
                 overlayTouchGate: OverlayTouchGate? = null,
+                liveCallId: String? = null,
         ): AgentSession {
             val sessionId = SessionId.generate()
             val traceRecorder = TraceRecorderFactory.create(service, config, sessionId)
@@ -96,7 +100,8 @@ private constructor(
                     config = config,
                     service = service,
                     scope = scope,
-                    services = services
+                    services = services,
+                    liveCallId = liveCallId,
             )
         }
 
@@ -273,6 +278,18 @@ private constructor(
 
     /** Consecutive failed reacquirePlatform attempts from Idle. Reset on success. */
     private var consecutiveReacquireFailures = 0
+
+    /** Close a finished chat for a new call without interrupting a task started concurrently. */
+    internal suspend fun shutdownIfIdle(): Boolean = lifecycleMutex.withLock {
+        when (_state.value) {
+            SessionState.Created, SessionState.Idle -> {
+                withContext(NonCancellable) { handleShutdown(ShutdownCause.UserRequested) }
+                true
+            }
+            SessionState.Shutdown -> true
+            else -> false
+        }
+    }
 
     suspend fun submit(op: Op) {
         Log.d(TAG, "Received Op: $op (current state: ${_state.value})")
@@ -694,11 +711,8 @@ private constructor(
             when (op.scope) {
                 ApprovalScope.SESSION -> services.policyEngine.allowPackageForSession(op.packageName)
                 ApprovalScope.ALWAYS -> {
-                    // Persistent "Always" — single writer is the classifier. Same code path
-                    // as the settings UI tap; IO-launched because the persistence callback
-                    // touches SharedPreferences.
-                    scope.launch(Dispatchers.IO) {
-                        services.appClassifier.setOverride(op.packageName, AppTier.NORMAL)
+                    if (services.appClassifier.setOverride(op.packageName, AppTier.NORMAL) == SetOverrideResult.SaveFailed) {
+                        Log.w(TAG, "Could not persist Always approval for ${op.packageName}")
                     }
                 }
             }

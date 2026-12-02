@@ -45,12 +45,18 @@ class LiveVoiceRuntimeTest {
     }
 
     @Test fun `active call status reflects audio and task independently`() {
-        val active = LiveVoiceState(phase = LiveVoicePhase.Active)
+        val active = LiveVoiceState(phase = LiveVoicePhase.Active, hasPhoneTask = true)
         assertThat(voiceStatus(strings, active, LiveTaskStatus.DONE)).isEqualTo(ai.closepaw.R.string.ui_voice_listening.toString())
         assertThat(voiceStatus(strings, active, LiveTaskStatus.RUNNING)).isEqualTo(ai.closepaw.R.string.ui_working.toString())
         assertThat(voiceStatus(strings, active.copy(speaking = true), LiveTaskStatus.RUNNING)).isEqualTo(ai.closepaw.R.string.ui_replying.toString())
         assertThat(voiceStatus(strings, active.copy(muted = true), LiveTaskStatus.RUNNING)).isEqualTo(ai.closepaw.R.string.ui_microphone_muted.toString())
         assertThat(voiceStatus(strings, active.copy(preview = true), LiveTaskStatus.RUNNING)).isEqualTo(ai.closepaw.R.string.ui_previewing.toString())
+    }
+
+    @Test fun `a freshly opened call listens while a separate worker is busy or waiting`() {
+        val fresh = LiveVoiceState(phase = LiveVoicePhase.Active)
+        assertThat(liveStatus(fresh, LiveTaskStatus.RUNNING)).isEqualTo(LiveStatus.LISTENING)
+        assertThat(liveStatus(fresh, LiveTaskStatus.WAITING_FOR_VOICE)).isEqualTo(LiveStatus.LISTENING)
     }
 
     @Test fun `service loss clears running status without overwriting a finished outcome`() {

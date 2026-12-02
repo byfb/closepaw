@@ -141,6 +141,9 @@ internal fun GptLiveSettingsPage(
             }
 
             SectionHeader(strings.getString(R.string.ui_shortcuts))
+            OutlinedButton(onClick = onAccessibilityClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(strings.getString(R.string.ui_set_up_floating_voice_button))
+            }
             val shortcuts = remember(context) { context.getSystemService(android.content.pm.ShortcutManager::class.java) }
             if (shortcuts.isRequestPinShortcutSupported) {
                 OutlinedButton(onClick = {

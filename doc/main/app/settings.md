@@ -161,6 +161,8 @@ Both variants observe `MemoryEditGate.memoryEditLocked` (see [memory.md → Memo
 
 Each App Access row collapses by default to the package's display name + tier selector + content chips. Chips show **Skill** when the package has a bundled `app_skills/<pkg>/SKILL.md`, **Memory** when `apps/<pkg>.md` exists, and a **+ Memory** affordance when neither applies (gate-aware: disabled and inert while `memoryEditLocked` is true).
 
+Selecting **Allow**, **Ask**, or **Reject** on an app saves its rule immediately, even if you leave the page. The buttons above the list filter apps by their saved rule. The page remembers which filter you last viewed.
+
 Tapping a row toggles `AppRowExpansion`:
 
 - **Read-only App Skill viewer** when the package ships a bundled skill — bounded scroll, body loaded lazily on `Dispatchers.IO` via `AssetAppSkillRepository`.
@@ -187,7 +189,7 @@ The Approval section sits at the top of the Agent Behavior page. A `SegmentChip`
 
 `ALWAYS_ASK` is deprecated: `AppSettingsStore.load()` normalizes it to `SMART` so the UI never encounters a mode with no chip.
 
-Cross-page hints: when Auto-Approve is active, `AppAccessSettingsPage` shows a `SettingsAlertCard` warning that per-app rules only apply in Per-App mode. When Per-App is active, the Approval card embeds an "App Access Rules" link.
+When Auto-Approve is active, App Access explains that apps set to Ask are approved automatically and rejected apps stay blocked. In Per-App mode, the Approval card links to App Access Rules.
 
 ### Agent Behavior → Tools
 

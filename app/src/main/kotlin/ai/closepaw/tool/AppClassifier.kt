@@ -4,13 +4,15 @@ import android.content.res.AssetManager
 import android.util.Log
 import ai.closepaw.model.ScreenSnapshot
 import ai.closepaw.protocol.AppTier
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.IOException
 
 /**
  * Classifies Android packages into security tiers.
@@ -38,31 +40,33 @@ class AppClassifier(
 
     fun bundledTier(pkg: String?): AppTier? = pkg?.let { appTiers[it] }
 
-    fun classify(pkg: String?): AppTier {
+    fun classify(pkg: String?, overrides: Map<String, AppTier> = userOverrides.value): AppTier {
         if (pkg == null) return AppTier.CAUTIOUS
         val bundled = appTiers[pkg]
         if (bundled == AppTier.BLOCKED) return AppTier.BLOCKED
-        return _userOverrides.value[pkg] ?: bundled ?: AppTier.CAUTIOUS
+        return overrides[pkg] ?: bundled ?: AppTier.CAUTIOUS
     }
 
     /**
-     * Apply a user override. Serialized end-to-end (in-memory CAS + persistence)
-     * by [overrideMutex] so on-disk state never diverges from [userOverrides].
-     *
-     * - bundled == BLOCKED && tier != BLOCKED → no-op → [SetOverrideResult.RefusedBlocked].
-     * - tier matches bundled default          → entry removed → [SetOverrideResult.Removed].
-     * - otherwise                             → entry written → [SetOverrideResult.Accepted].
+     * Finish each requested change even if its settings page or session closes.
+     * The mutex orders writes and only a successfully saved snapshot becomes visible.
      */
-    suspend fun setOverride(pkg: String, tier: AppTier): SetOverrideResult = overrideMutex.withLock {
-        val bundledDefault = appTiers[pkg] ?: AppTier.CAUTIOUS
-        if (bundledDefault == AppTier.BLOCKED && tier != AppTier.BLOCKED) {
-            return@withLock SetOverrideResult.RefusedBlocked
+    suspend fun setOverride(pkg: String, tier: AppTier): SetOverrideResult = withContext(NonCancellable) {
+        overrideMutex.withLock {
+            val bundledDefault = appTiers[pkg] ?: AppTier.CAUTIOUS
+            if (bundledDefault == AppTier.BLOCKED && tier != AppTier.BLOCKED) {
+                return@withLock SetOverrideResult.RefusedBlocked
+            }
+            val current = _userOverrides.value
+            val next = if (tier == bundledDefault) current - pkg else current + (pkg to tier)
+            try {
+                onUserOverridesChanged?.invoke(next)
+            } catch (_: IOException) {
+                return@withLock SetOverrideResult.SaveFailed
+            }
+            _userOverrides.value = next
+            if (tier == bundledDefault) SetOverrideResult.Removed else SetOverrideResult.Accepted
         }
-        val next = _userOverrides.updateAndGet { old ->
-            if (tier == bundledDefault) old - pkg else old + (pkg to tier)
-        }
-        onUserOverridesChanged?.invoke(next)
-        if (next.containsKey(pkg)) SetOverrideResult.Accepted else SetOverrideResult.Removed
     }
 
     /**
@@ -133,4 +137,6 @@ sealed interface SetOverrideResult {
 
     /** Refused: bundled-BLOCKED is an absolute floor and cannot be softened. */
     data object RefusedBlocked : SetOverrideResult
+
+    data object SaveFailed : SetOverrideResult
 }

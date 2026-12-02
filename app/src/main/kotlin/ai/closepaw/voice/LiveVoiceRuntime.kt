@@ -19,6 +19,8 @@ data class LiveVoiceState(
     val speaking: Boolean = false,
     val audioInterrupted: Boolean = false,
     val connectionStage: String? = null,
+    val hasPhoneTask: Boolean = false,
+    @get:StringRes val resumePrompt: Int? = null,
 ) {
     val running: Boolean get() = phase == LiveVoicePhase.Connecting || phase == LiveVoicePhase.Active
     val canReceiveSpeech: Boolean get() = phase == LiveVoicePhase.Active && !preview && !muted && !audioInterrupted
@@ -103,6 +105,7 @@ internal fun liveStatus(voice: LiveVoiceState, task: LiveTaskStatus): LiveStatus
     voice.running && voice.preview -> LiveStatus.PREVIEW
     voice.running && voice.speaking -> LiveStatus.REPLYING
     voice.running && voice.muted -> LiveStatus.MUTED
+    voice.running && !voice.hasPhoneTask -> LiveStatus.LISTENING
     voice.running && task != LiveTaskStatus.RUNNING && !task.waiting -> LiveStatus.LISTENING
     else -> task.status
 }

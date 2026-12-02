@@ -34,6 +34,8 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.*
 import okhttp3.OkHttpClient
 
@@ -54,7 +56,8 @@ class GptLiveService : Service() {
     private val mutableState = LiveVoiceRuntime.mutableState
     val state: StateFlow<LiveVoiceState> = mutableState.asStateFlow()
     private var callJob: Job? = null
-    private var pendingStart: Boolean? = null
+    private data class CallStart(val preview: Boolean, val startedAt: Long)
+    private var pendingStart: CallStart? = null
     private var transport: WebRtcLiveTransport? = null
     private var callControl: LiveCallControl? = null
     private data class PendingDelegation(
@@ -69,6 +72,9 @@ class GptLiveService : Service() {
     )
     private var delegationId: String? = null
     private var conversation = LiveConversation()
+    private var resumeQuestion: LiveResumeQuestion? = null
+    private var discardResumeReply = false
+    private val inputLock = Mutex()
     private var generation = 0
     private var connectionReady = false
     private var connectionFailure: CompletableDeferred<String>? = null
@@ -78,7 +84,7 @@ class GptLiveService : Service() {
     private var focus: AudioFocusRequest? = null
     private var previousAudioMode: Int? = null
     private var previousAudioDevice: AudioDeviceInfo? = null
-    private data class ConversationMemory(val brief: String, val turns: List<Pair<String, String>>)
+    private data class ConversationMemory(val epoch: Long, val brief: String, val turns: List<Pair<String, String>>)
     private val contextStore by lazy { LiveContextStore(applicationContext) }
     private val memoryStore by lazy { MemoryStore(java.io.File(filesDir, "memory")) }
     private val memoryRecaller by lazy { MemoryRecaller(memoryStore) }
@@ -117,9 +123,9 @@ class GptLiveService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startCall(preview: Boolean) {
+    private fun startCall(preview: Boolean, startedAt: Long = System.currentTimeMillis()) {
         if (callJob != null) {
-            if (!state.value.running) pendingStart = preview
+            if (!state.value.running) pendingStart = CallStart(preview, startedAt)
             return
         }
         if (!preview && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -138,6 +144,8 @@ class GptLiveService : Service() {
         }
         AgentService.instance?.setLiveVoiceActive(!preview)
         conversation = LiveConversation()
+        val freshId = conversation.callId
+        resumeQuestion = null
         pendingUpdates.clear()
         contextEpoch = null
         contextUpdates = if (preview) null else Channel(Channel.CONFLATED)
@@ -147,7 +155,6 @@ class GptLiveService : Service() {
             var selector: LiveCallToolSelector? = null
             var contextWriter: Job? = null
             var memoryObserver: Job? = null
-            var resumeContext = false
             try {
                 val auth = withContext(Dispatchers.IO) { AuthStoreHolder.get(applicationContext) }
                 if (!withContext(Dispatchers.IO) { auth.has(LLMProvider.OPENAI_CODEX) })
@@ -197,18 +204,20 @@ class GptLiveService : Service() {
                     } == true
                     if (!ready) throw LiveVoiceException(strings.getString(R.string.ui_enable_closepaw_accessibility_in_settings_first))
                     AgentService.instance?.setLiveVoiceActive(true)
-                    val active = AgentService.instance?.getActiveSession()?.takeUnless { it.state.value == SessionState.Shutdown }
-                    val saved = withContext(Dispatchers.IO) { contextStore.begin(active?.sessionId?.value) }
-                    contextEpoch = saved.epoch
-                    conversation.restore(saved.snapshot)
-                    resumeContext = saved.snapshot.hasContext || active != null
-                    if (active != null) {
-                        observe(active)
-                        withContext(Dispatchers.IO) { active.events.replayCache.forEach(contextStore::recordAgentEvent) }
+                    val chatId = activeWorker()?.sessionId?.value
+                    val offer = withContext(Dispatchers.IO) { contextStore.recentCall(startedAt, chatId) }
+                    if (offer != null) {
+                        val question = LiveResumeQuestion(offer)
+                        resumeQuestion = question
+                        mutableState.value = state.value.copy(resumePrompt = question.prompt)
+                    } else {
+                        val saved = withContext(Dispatchers.IO) { contextStore.begin(null, freshId, startedAt) }
+                        contextEpoch = saved.epoch
+                        conversation.restore(saved.snapshot)
                     }
                     val updates = contextUpdates!!
                     contextWriter = launch(Dispatchers.IO) {
-                        for (memory in updates) contextStore.saveVoice(saved.epoch, memory.brief, memory.turns)
+                        for (memory in updates) contextStore.saveVoice(memory.epoch, memory.brief, memory.turns)
                     }
                     memoryObserver = launch {
                         memoryStore.revision.drop(1).collect {
@@ -229,7 +238,8 @@ class GptLiveService : Service() {
                 }
                 coroutineScope {
                     if (!preview) launch {
-                        AgentService.instance?.activeSession?.collect { session ->
+                        AgentService.instance?.activeSession?.collect { candidate ->
+                            val session = candidate?.takeIf { contextEpoch != null && it.ownsVoiceTask(conversation.callId) }
                             if (session !== observedSession) observe(session)
                         }
                     }
@@ -257,13 +267,25 @@ class GptLiveService : Service() {
                     var everConnected = false
                     while (isActive) {
                         val run = ++generation
-                        val restoredContext = if (reconnects > 0 || resumeContext) {
+                        discardResumeReply = false
+                        resumeQuestion?.resetConnection()
+                        val restoredContext = if (reconnects > 0 && resumeQuestion == null) {
+                            val callId = conversation.callId
                             conversation.reconnectContext() // Reject replayed delegations before replacement-session callbacks.
-                            val memory = ConversationMemory(conversation.initialBrief, conversation.historySnapshot())
-                            val workerState = observedSession?.state?.value?.toString() ?: "No active worker; earlier task information is historical"
-                            withContext(Dispatchers.IO) {
-                                (contextStore.load() ?: LiveContextSnapshot()).copy(brief = memory.brief, turns = memory.turns).prompt(workerState)
+                            delegationId = null // Remote delegation IDs belong to the previous connection.
+                            val active = AgentService.instance?.getActiveSession()?.takeUnless { it.state.value == SessionState.Shutdown }
+                                ?.takeIf { it.ownsVoiceTask(callId) }
+                            if (active != null && active !== observedSession) {
+                                observe(active)
+                                withContext(Dispatchers.IO) {
+                                    active.events.replayCache.forEach { contextStore.recordAgentEvent(it, callId) }
+                                }
                             }
+                            val worker = withContext(Dispatchers.IO) { contextStore.loadForCall(callId) }
+                            val snapshot = (worker ?: LiveContextSnapshot()).copy(
+                                brief = conversation.initialBrief, turns = conversation.historySnapshot())
+                            val resumeContext = snapshot.hasContext || active != null
+                            if (resumeContext) snapshot.prompt(active?.state?.value?.toString() ?: "No active worker") else null
                         } else null
                         val lost = CompletableDeferred<String>()
                         val sessionStarted = CompletableDeferred<Unit>()
@@ -276,16 +298,15 @@ class GptLiveService : Service() {
                             LiveCallClient(strings, http, headers = { withContext(Dispatchers.IO) { auth.codexHeaders(LLMProvider.OPENAI_CODEX) } },
                                 preferences = preferences, preview = preview,
                                 memoryContext = if (preview) null else recallMemory())::create,
-                            onEvent = { raw -> scope.launch {
-                                if (run == generation && state.value.running) {
-                                    val event = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
-                                    if (event?.string("type") == "session.started") sessionStarted.complete(Unit)
-                                    if (event != null) {
-                                        val now = android.os.SystemClock.elapsedRealtime()
-                                        watchdog.event(event, now)
-                                        idle.event(event, now)
-                                    }
-                                    receive(raw, delegations)
+                            onEvent = { raw -> launch {
+                                inputLock.withLock {
+                                    if (run != generation || !state.value.running) return@withLock
+                                    val event = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return@withLock
+                                    if (event.string("type") == "session.started") sessionStarted.complete(Unit)
+                                    val now = android.os.SystemClock.elapsedRealtime()
+                                    watchdog.event(event, now)
+                                    idle.event(event, now)
+                                    receive(event, delegations)
                                 }
                             } },
                             onDisconnected = { message -> scope.launch {
@@ -331,13 +352,17 @@ class GptLiveService : Service() {
                             connection.mute(state.value.muted || state.value.audioInterrupted)
                             if (!preview) append(null, recallMemory(), false)
                             if (restoredContext != null) {
-                                delegationId = null // IDs belong to the old remote session; worker execution continues.
                                 append(null, restoredContext, false)
                             }
                             val updates = pendingUpdates.toList()
                             pendingUpdates.clear()
                             updates.forEach { (text, spoken) -> append(null, text, spoken) }
-                            if (reconnects > 0 && !voiceQuestions.waiting) append(null,
+                            val question = resumeQuestion
+                            if (question != null) {
+                                question.announced = sendContext(null,
+                                    "${preferences.language.instruction} Ask the following question once in the reply language, then wait: " +
+                                        strings.getString(question.prompt), spoken = true)
+                            } else if (reconnects > 0 && !voiceQuestions.waiting) append(null,
                                 "Tell the user voice has reconnected and previous conversation context is restored. Running phone tasks continue.", true)
                             voiceQuestions.announce()
                             updateNotification()
@@ -424,11 +449,13 @@ class GptLiveService : Service() {
                     memoryObserver?.cancelAndJoin()
                     contextWriter?.cancelAndJoin()
                     if (!preview) contextEpoch?.let { epoch ->
-                        val memory = ConversationMemory(conversation.initialBrief, conversation.historySnapshot())
-                        withContext(Dispatchers.IO) { contextStore.saveVoice(epoch, memory.brief, memory.turns) }
+                        val brief = conversation.initialBrief
+                        val turns = conversation.historySnapshot()
+                        withContext(Dispatchers.IO) { contextStore.saveVoice(epoch, brief, turns) }
                     }
                 }
                 contextUpdates?.close(); contextUpdates = null; contextEpoch = null
+                resumeQuestion = null
                 connectionReady = false; connectionFailure = null; responseWatchdog = null; idleTimeout = null
                 pendingUpdates.clear()
                 transport = null
@@ -441,7 +468,7 @@ class GptLiveService : Service() {
                 callJob = null
                 val restart = pendingStart
                 pendingStart = null
-                if (restart != null && scope.isActive) startCall(restart) else stopSelf()
+                if (restart != null && scope.isActive) startCall(restart.preview, restart.startedAt) else stopSelf()
             }
         }
     }
@@ -498,15 +525,118 @@ class GptLiveService : Service() {
         if (callJob == null) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
     }
 
-    private fun receive(raw: String, requests: Channel<PendingDelegation>) {
-        val event = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return
+    private fun activeWorker() = AgentService.instance?.getActiveSession()?.takeUnless { it.state.value == SessionState.Shutdown }
+
+    private fun AgentSession.ownsVoiceTask(callId: String) = liveCallId == callId &&
+        (state.value == SessionState.Created || getServices().questionRouting.fromLiveVoice)
+
+    internal fun answerResume(continuePrevious: Boolean) {
+        val question = resumeQuestion ?: return
+        val owner = callJob ?: return
+        CoroutineScope(owner + Dispatchers.Main.immediate).launch {
+            inputLock.withLock {
+                if (resumeQuestion === question && state.value.running) {
+                    // A tap can settle the choice while its spoken answer is still arriving.
+                    discardResumeReply = question.userSpeaking
+                    resolveResume(question, continuePrevious, acknowledge = true)
+                }
+            }
+        }
+    }
+
+    private suspend fun resolveResume(question: LiveResumeQuestion, continuePrevious: Boolean, acknowledge: Boolean) {
+        val chatId = activeWorker()?.sessionId?.value
+        val freshId = conversation.callId
+        val offer = question.offer
+        val (callId, saved) = withContext(Dispatchers.IO) {
+            val previous = if (continuePrevious) contextStore.resume(offer, chatId) else null
+            if (previous != null) offer.callId to previous
+            else freshId to contextStore.begin(null, freshId, offer.newStart)
+        }
+        resumeQuestion = null
+        contextEpoch = saved.epoch
+        conversation = LiveConversation(callId).apply { restore(saved.snapshot) }
+        mutableState.value = state.value.copy(resumePrompt = null, transcript = "")
+        if (callId == offer.callId) {
+            val active = activeWorker()
+            val worker = active?.takeIf { it.ownsVoiceTask(callId) }
+            append(null, saved.snapshot.prompt(worker?.state?.value?.toString() ?: "No active worker"), false)
+            if (worker != null) observe(worker)
+            val taskId = offer.unfinishedTaskId
+            val canRestart = when (worker?.state?.value) {
+                null -> active == null
+                SessionState.Created -> true
+                SessionState.Idle -> saved.snapshot.outcome != null
+                else -> false
+            }
+            if (taskId != null && saved.snapshot.unfinishedTaskId == taskId && canRestart &&
+                worker?.getServices()?.userResponseChannel?.pendingPrompt == null) {
+                CoroutineScope(currentCoroutineContext()).launch { continuePhoneTask(callId, taskId) }
+            } else if (!voiceQuestions.waiting) append(null,
+                "The user chose to continue the previous conversation. Briefly pick up where you left off using the latest status. " +
+                    "If a phone action is needed, ask what to do next. Wait for the user's new instruction.", true)
+        } else if (acknowledge) {
+            append(null, "Ask the user what they would like to do in this new conversation.", true)
+        }
+    }
+
+    private suspend fun continuePhoneTask(callId: String, taskId: String) {
+        state.first { it.phase == LiveVoicePhase.Active }
+        val service = AgentService.instance ?: return
+        val current = activeWorker()
+        if (current != null && !current.ownsVoiceTask(callId)) return
+        try {
+            val session = current ?: run {
+                val unfinished = withContext(Dispatchers.IO) { contextStore.loadForCall(callId)?.unfinishedTaskId }
+                if (unfinished != taskId) return
+                service.getOrCreateLiveSession(callId, replaceIdle = false)
+            }
+            val epoch = contextEpoch ?: return
+            val saved = withContext(Dispatchers.IO) {
+                contextStore.attachUnfinishedTask(callId, taskId, epoch, session.sessionId.value)
+            } ?: return
+            val workerState = session.state.value
+            if (service.getActiveSession() !== session || !session.ownsVoiceTask(callId) ||
+                (workerState != SessionState.Created && workerState != SessionState.Idle) ||
+                session.getServices().userResponseChannel.pendingPrompt != null) return
+            if (observedSession !== session) observe(session)
+            session.submit(Op.UserInput(saved.continuationInput(), fromLiveVoice = true))
+            append(null, "The phone agent is checking what still needs to be done. Wait for its result.", false)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            append(null, (e as? LiveVoiceException)?.message ?: "The phone task could not resume. Tell the user and ask how to proceed.", true)
+        }
+    }
+
+    private suspend fun receive(event: JsonObject, requests: Channel<PendingDelegation>) {
         when (event.string("type")) {
             "error" -> { fail(strings.getString(R.string.ui_gpt_live_reported_a_session_error_end_the_call_and_try_again)); return }
             "session.closed", "session.ended" -> { connectionFailure?.complete(strings.getString(R.string.ui_gpt_live_session_ended)); return }
         }
-        val request = conversation.receive(raw)
+        if (discardResumeReply) {
+            if (event.string("type") == "turn.done" && event.obj("turn")?.string("role") == "user") discardResumeReply = false
+            return
+        }
+        val question = resumeQuestion
+        if (question != null) {
+            val answer = question.receive(event) ?: return
+            val newRequest = answer.choice == LiveResumeQuestion.Choice.NEW_REQUEST
+            val run = generation
+            resolveResume(question, answer.choice == LiveResumeQuestion.Choice.CONTINUE, acknowledge = !newRequest)
+            if (newRequest && run == generation && state.value.running) {
+                receiveCurrentTurn(event, requests)
+                answer.earlyDelegations.forEach { receiveCurrentTurn(it, requests) }
+            }
+            return
+        }
+        receiveCurrentTurn(event, requests)
+    }
+
+    private fun receiveCurrentTurn(event: JsonObject, requests: Channel<PendingDelegation>) {
+        val request = conversation.receive(event)
         if (!state.value.preview && event.string("type") == "turn.done") {
-            contextUpdates?.trySend(ConversationMemory(conversation.initialBrief, conversation.historySnapshot()))
+            contextEpoch?.let { contextUpdates?.trySend(ConversationMemory(it, conversation.initialBrief, conversation.historySnapshot())) }
         }
         mutableState.value = state.value.copy(transcript = conversation.transcript)
         // Preview never reaches the worker, even if the server emits a delegation.
@@ -530,10 +660,10 @@ class GptLiveService : Service() {
         }
         try {
             val service = AgentService.instance ?: throw LiveVoiceException("Accessibility is disconnected.")
-            val session = service.getOrCreateLiveSession()
-            if (observedSession !== session) observe(session)
+            val session = service.getOrCreateLiveSession(conversation.callId)
             contextEpoch?.let { epoch -> withContext(Dispatchers.IO) { contextStore.attachChat(epoch, session.sessionId.value) } }
             if (origin != generation || !connectionReady || service.getActiveSession() !== session) return
+            if (observedSession !== session) observe(session)
             val prompt = session.getServices().userResponseChannel.pendingPrompt
             if (prompt?.type == AskUserType.VOICE_QUESTION) return
             delegationId = request.id
@@ -562,6 +692,7 @@ class GptLiveService : Service() {
     private fun observe(session: AgentSession?) {
         agentObserver?.cancel()
         observedSession = session
+        mutableState.value = state.value.copy(hasPhoneTask = session != null)
         delegationId = null
         voiceQuestions.reset()
         if (session == null) return

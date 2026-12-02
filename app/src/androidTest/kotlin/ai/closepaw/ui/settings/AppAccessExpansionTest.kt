@@ -1,5 +1,7 @@
 package ai.closepaw.ui.settings
 
+import ai.closepaw.R
+import ai.closepaw.app.AppSettingsStore
 import ai.closepaw.app.MemoryEditGate
 import ai.closepaw.memory.MemoryStore
 import ai.closepaw.platform.AppInfo
@@ -12,12 +14,16 @@ import ai.closepaw.ui.theme.ClosePawTheme
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -55,8 +61,13 @@ class AppAccessExpansionTest {
     private lateinit var coordinator: SessionCoordinator
     private lateinit var gateScope: CoroutineScope
     private lateinit var gate: MemoryEditGate
+    private lateinit var settingsStore: AppSettingsStore
+    private var originalFilter: AppTier? = null
 
     @Before fun setup() {
+        settingsStore = AppSettingsStore(InstrumentationRegistry.getInstrumentation().targetContext)
+        originalFilter = settingsStore.loadAppAccessFilter()
+        settingsStore.saveAppAccessFilter(null)
         memoryDir = tempFolder.newFolder("memory")
         memoryStore = MemoryStore(memoryDir)
         gateScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -66,6 +77,7 @@ class AppAccessExpansionTest {
 
     @After fun teardown() {
         gateScope.cancel()
+        settingsStore.saveAppAccessFilter(originalFilter)
     }
 
     private fun row(pkg: String, label: String = pkg) = AppRow(
@@ -111,6 +123,27 @@ class AppAccessExpansionTest {
         }
     }
 
+    @Test fun changing_a_rule_updates_its_selection_and_filtered_list() {
+        val pkg = "com.example.notes"
+        val strings = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        val allow = strings.getString(R.string.ui_allow)
+        val ask = strings.getString(R.string.ui_ask)
+        val classifier = emptyClassifier()
+        renderPage(rows = listOf(row(pkg)), classifier = classifier)
+
+        compose.onNodeWithContentDescription(ask).assertIsSelected()
+        compose.onNodeWithContentDescription(allow).performClick()
+        compose.onNodeWithContentDescription(allow).assertIsSelected()
+
+        compose.onNodeWithText(strings.getString(R.string.ui_filter_allowed_apps)).performClick()
+        compose.onNodeWithContentDescription(ask).performClick()
+        compose.onNodeWithText(strings.getString(R.string.ui_no_apps_match)).assertIsDisplayed()
+
+        compose.onNodeWithText(strings.getString(R.string.ui_all)).performClick()
+        compose.onNodeWithContentDescription(ask).assertIsSelected()
+        assertEquals(AppTier.CAUTIOUS, classifier.classify(pkg))
+    }
+
     // -------------------------------------------------------------
     // (1) Empty row exposes "+ Memory"; clicking creates the file,
     //     surfaces the Memory chip + chevron, expands the row, AND
@@ -124,7 +157,7 @@ class AppAccessExpansionTest {
 
         compose.onNodeWithTag(APP_ROW_ADD_MEMORY_TAG).assertIsDisplayed()
         compose.onAllNodesWithTag(APP_ROW_TRAILING_CHEVRON_TAG).assertCountEquals(0)
-        compose.onAllNodesWithTag(APP_ROW_MEMORY_CHIP_TAG).assertCountEquals(0)
+        compose.onAllNodesWithTag(APP_ROW_MEMORY_CHIP_TAG, useUnmergedTree = true).assertCountEquals(0)
 
         compose.onNodeWithTag(APP_ROW_ADD_MEMORY_TAG).performClick()
 
@@ -136,7 +169,7 @@ class AppAccessExpansionTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag(APP_ROW_TRAILING_CHEVRON_TAG).fetchSemanticsNodes().size == 1
         }
-        compose.onNodeWithTag(APP_ROW_MEMORY_CHIP_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(APP_ROW_MEMORY_CHIP_TAG, useUnmergedTree = true).assertIsDisplayed()
         compose.onAllNodesWithTag(APP_ROW_ADD_MEMORY_TAG).assertCountEquals(0)
 
         // Row is expanded (the bounded MemoryFileEditor is mounted) AND lands
@@ -180,7 +213,7 @@ class AppAccessExpansionTest {
 
         // No write occurred; chip still says "+ Memory"; nothing on disk.
         assertTrue("apps/${pkg}.md must not exist", !File(memoryDir, "apps/${pkg}.md").exists())
-        compose.onAllNodesWithTag(APP_ROW_MEMORY_CHIP_TAG).assertCountEquals(0)
+        compose.onAllNodesWithTag(APP_ROW_MEMORY_CHIP_TAG, useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag(APP_ROW_TRAILING_CHEVRON_TAG).assertCountEquals(0)
     }
 
@@ -229,8 +262,8 @@ class AppAccessExpansionTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag(APP_ROW_TRAILING_CHEVRON_TAG).fetchSemanticsNodes().size == 1
         }
-        compose.onNodeWithTag(APP_ROW_SKILL_CHIP_TAG).assertIsDisplayed()
-        compose.onAllNodesWithTag(APP_ROW_MEMORY_CHIP_TAG).assertCountEquals(0)
+        compose.onNodeWithTag(APP_ROW_SKILL_CHIP_TAG, useUnmergedTree = true).assertIsDisplayed()
+        compose.onAllNodesWithTag(APP_ROW_MEMORY_CHIP_TAG, useUnmergedTree = true).assertCountEquals(0)
 
         // Expand.
         compose.onNodeWithTag(APP_ROW_TRAILING_CHEVRON_TAG).performClick()
@@ -275,7 +308,7 @@ class AppAccessExpansionTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag(APP_ROW_TRAILING_CHEVRON_TAG).fetchSemanticsNodes().size == 1
         }
-        compose.onNodeWithTag(APP_ROW_MEMORY_CHIP_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(APP_ROW_MEMORY_CHIP_TAG, useUnmergedTree = true).assertIsDisplayed()
 
         compose.onNodeWithTag(APP_ROW_TRAILING_CHEVRON_TAG).performClick()
         compose.waitUntil(5_000) {
@@ -291,7 +324,7 @@ class AppAccessExpansionTest {
             File(memoryDir, "apps/${pkg}.md").readText() == "updated content"
         }
         // Memory chip remains after save (index.update keeps hasMemory=true).
-        compose.onNodeWithTag(APP_ROW_MEMORY_CHIP_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(APP_ROW_MEMORY_CHIP_TAG, useUnmergedTree = true).assertIsDisplayed()
         assertEquals("updated content", File(memoryDir, "apps/${pkg}.md").readText())
     }
 

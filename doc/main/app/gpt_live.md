@@ -5,7 +5,11 @@ on the Android device. Tap **GPT-Live** above the chat input, grant microphone
 access, and speak. The live model delegates phone tasks to the normal ClosePaw
 agent and speaks its questions and results. Mute and end-call controls remain in
 chat; the microphone foreground notification also offers **End voice** when
-notification permission is granted.
+notification permission is granted. If you open GPT-Live within 10 minutes of the
+previous call's start and there was a topic, it asks whether to continue.
+Say **continue**, choose **Continue** on screen, or give a new request. You can
+also say **no** or choose **Start fresh**. A later start opens a new conversation.
+The same choice applies to the app, widget, accessibility button, shortcut and tile.
 
 While another app is in front, a compact status pill appears by default. Tap it
 to open a floating summary with the latest task progress and live captions. The
@@ -26,6 +30,13 @@ is also available from the launcher's Widgets menu.
 icon also exposes **Start GPT-Live**. The shortcut uses a visible Activity to
 request microphone permission and start the foreground service, then returns to
 the previous screen. Repeated taps do not create another call.
+
+For a draggable system button, tap **Set up floating voice button** and select
+**ClosePaw voice chat** in Android Accessibility settings. Assign the
+**Accessibility button** shortcut and choose the floating location. Drag the
+button to either edge of the screen. Tap it to start GPT-Live over another app
+and tap it again to hang up. Keep the ClosePaw accessibility service enabled for
+phone actions. If several features share the shortcut, Android shows a chooser.
 
 **Add Quick Settings tile** (Android 13+) requests the system tile. On Android 12,
 add GPT-Live using Quick Settings' Edit menu. Tap the tile to start voice, or tap
@@ -209,24 +220,30 @@ noise strong enough to count as microphone activity may renew the idle timer.
 
 A bounded text handoff is saved locally: the initial user brief, up to 12 recent
 turns (8,000 characters total), the latest phone request, progress/result, and
-pending question. Automatic and manual reconnects restore this context. Worker
-updates continue to refresh it after voice ends. No raw audio, screenshots, or
-tool traces are kept in this handoff. The normal task history records delegated
+pending question. An automatic reconnect restores the handoff for the same call.
+On a manual start, only an explicit choice to continue restores the handoff and
+reattaches its worker. The worker asks any outstanding question or approval
+separately. If there was an unfinished phone task, the offer asks specifically
+about continuing it. On consent, an interrupted or failed task checks the current
+phone state and continues the remaining work. Active tasks stay attached and
+completed tasks keep their result. Starting fresh gives voice a new call ID. Worker updates,
+automatic reconnects and hanging up during the offer leave the original
+10-minute window in place. The stored start time also applies after an app restart.
+The handoff contains text only. The normal task history records delegated
 requests as ordinary agent inputs.
 
 **Settings → GPT-Live → Clear voice context** removes the handoff while voice is
 stopped. New chats, switching history conversations, and ChatGPT sign-out clear
 it too. A generation check prevents delayed saves from restoring cleared text.
-A different active chat cannot inherit the previous chat's handoff. After process
-death, saved progress is explicitly marked historical if there is no active
-worker; reconnecting never restarts that task automatically. This bounded handoff
-is not unlimited recall: put enduring preferences and background in custom
-instructions. Core Agent instructions also survive chat checkpoint reloads.
+Choosing **Start fresh** in the same chat starts with an empty handoff. A
+different active chat also gets its own handoff. Previous task results remain in chat history.
+For enduring preferences and background, use custom instructions. Core Agent
+instructions also survive chat checkpoint reloads.
 
-`AgentService.getOrCreateLiveSession()` reuses an active ChatGPT-backed session
-or creates one with the selected ChatGPT model (the preferred ChatGPT model when
-another provider is selected). It refuses to replace a running session belonging
-to another provider. Model selection in Settings is unchanged. The resolved model's
+`AgentService.getOrCreateLiveSession()` reuses a ChatGPT-backed session owned by
+the current call or creates one with the selected ChatGPT model (the preferred
+ChatGPT model when another provider is selected). If another task is busy, voice
+asks the user to stop it in chat or try again when it finishes. The resolved model's
 saved reasoning effort, approval settings, and perception settings are preserved.
 Running-task follow-ups become supplements. Each answer is matched to its
 pending question and input channel. A spoken approval grants the described
@@ -319,8 +336,8 @@ started voice; the spoken command “Please hang up”, tile, and summary contro
 all ended it without killing the app process. A spoken request opened Android Settings and produced a spoken
 completion. New tasks stayed folded; expanded summaries were checked in portrait
 and landscape with dark mode and enlarged text. A temporary emulator-network
-interruption exercised automatic reconnection. Manual reconnect testing recalled
-an earlier spoken fact without repeating it, including after process restart.
+interruption exercised automatic reconnection. In that earlier release, manual
+reconnect testing recalled an earlier spoken fact, including after process restart.
 These checks used the existing signed-in emulator and unchanged ProtonVPN
 configuration; physical-device audio behavior was not part of this acceptance.
 

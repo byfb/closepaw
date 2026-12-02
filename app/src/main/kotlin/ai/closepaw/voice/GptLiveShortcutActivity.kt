@@ -27,13 +27,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** A visible entry point keeps microphone starts compatible with Android's foreground rules. */
-class GptLiveShortcutActivity : ComponentActivity() {
+open class GptLiveShortcutActivity : ComponentActivity() {
     companion object {
         fun startIntent(context: Context) = Intent(context, GptLiveShortcutActivity::class.java)
             .setAction(GptLiveService.ACTION_START).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     private val strings get() = ai.closepaw.ui.theme.appResources(this)
+    protected open val toggleCall = false
+    private var firstLaunch = true
+    private var startDispatched = false
     private var requested = false
     private var message by mutableStateOf<String?>(null)
     private var failed by mutableStateOf(false)
@@ -43,6 +46,7 @@ class GptLiveShortcutActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        firstLaunch = savedInstanceState == null
         setContent {
             ClosePawTheme {
                 Surface(Modifier.fillMaxSize()) {
@@ -65,6 +69,10 @@ class GptLiveShortcutActivity : ComponentActivity() {
         super.onPostResume()
         if (requested) return
         requested = true
+        if (LiveVoiceRuntime.state.value.running) {
+            if (toggleCall && firstLaunch) endCall() else finish()
+            return
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             microphone.launch(Manifest.permission.RECORD_AUDIO)
         } else startVoice()
@@ -83,8 +91,10 @@ class GptLiveShortcutActivity : ComponentActivity() {
                     true
                 } == true
                 if (!accessibilityReady) { showSetup(strings.getString(R.string.ui_enable_closepaw_accessibility_first)); return@launch }
+                if (isFinishing) return@launch
                 ContextCompat.startForegroundService(this@GptLiveShortcutActivity,
                     Intent(this@GptLiveShortcutActivity, GptLiveService::class.java).setAction(GptLiveService.ACTION_START))
+                startDispatched = true
                 val result = withTimeoutOrNull(5000) {
                     LiveVoiceRuntime.state.first { it.running || it.phase == LiveVoicePhase.Error }
                 }
@@ -95,4 +105,21 @@ class GptLiveShortcutActivity : ComponentActivity() {
     }
 
     private fun showSetup(text: String) { message = text; failed = true }
+
+    private fun endCall() {
+        startService(Intent(this, GptLiveService::class.java).setAction(GptLiveService.ACTION_STOP))
+        finish()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (toggleCall) {
+            if (startDispatched || LiveVoiceRuntime.state.value.running) endCall() else finish()
+        }
+    }
+}
+
+/** Android invokes this component directly, including with an empty explicit Intent. */
+class GptLiveAccessibilityShortcutActivity : GptLiveShortcutActivity() {
+    override val toggleCall = true
 }
