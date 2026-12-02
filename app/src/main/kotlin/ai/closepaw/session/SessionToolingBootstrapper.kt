@@ -24,6 +24,7 @@ import ai.closepaw.tool.impl.GetCurrentTimeTool
 import ai.closepaw.tool.impl.RequestScreenshotTool
 import ai.closepaw.tool.impl.SearchAppsTool
 import ai.closepaw.tool.impl.ListChatSessionsTool
+import ai.closepaw.tool.impl.ReadChatTool
 import ai.closepaw.tool.impl.SearchChatHistoryTool
 import ai.closepaw.tool.impl.ScratchpadTool
 import ai.closepaw.tool.impl.ShellTool
@@ -132,6 +133,7 @@ internal object SessionToolingBootstrapper {
         if (ToolName.SearchApps.raw in allowedToolNames) register(SearchAppsTool)
         if (ToolName.ListChatSessions.raw in allowedToolNames) register(ListChatSessionsTool(chatHistory, chatHistoryEnabled))
         if (ToolName.SearchChatHistory.raw in allowedToolNames) register(SearchChatHistoryTool(chatHistory, chatHistoryEnabled))
+        if (ToolName.ReadChat.raw in allowedToolNames) register(ReadChatTool(chatHistory, chatHistoryEnabled))
         if (ToolName.GetCurrentTime.raw in allowedToolNames) register(GetCurrentTimeTool)
         if (ToolName.RequestScreenshot.raw in allowedToolNames) register(RequestScreenshotTool)
         if (ToolName.Shell.raw in allowedToolNames) register(ShellTool())

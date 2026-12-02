@@ -100,6 +100,7 @@ class RunnerAdbTest(unittest.TestCase):
                 excluded = load_config_from_path(workspace_root, path).bridge.excluded_tools.split(",")
                 self.assertIn("list_chat_sessions", excluded)
                 self.assertIn("search_chat_history", excluded)
+                self.assertIn("read_chat", excluded)
 
     def test_run_adb_uses_default_timeout(self) -> None:
         config = _runner_config(adb_serial="emulator-5554")

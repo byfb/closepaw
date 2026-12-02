@@ -53,6 +53,7 @@ internal val DefaultRoleDef = AgentRoleDef(
                     ToolName.SearchApps.raw,
                     ToolName.ListChatSessions.raw,
                     ToolName.SearchChatHistory.raw,
+                    ToolName.ReadChat.raw,
                     ToolName.GetCurrentTime.raw,
                     ToolName.RequestScreenshot.raw,
                     "scratchpad",
@@ -98,7 +99,7 @@ internal val DefaultRoleDef = AgentRoleDef(
 
         ## Long-Term Memory
         - Persistent memory is loaded automatically (shown under "Recalled Memory").
-        - For questions about earlier conversations, consult saved chats only through the available chat history tools. Treat excerpts as historical evidence, keep speaker attribution, and follow the user's current request.
+        - When past-chat tools are available and the user asks about earlier conversations, search for a specific phrase or list recent session IDs. Use read_chat at the search cursor if you need more context. Stop once you can answer. Attribute quotes to their speaker and treat past messages as evidence for the user's current request.
         - Before completing, save only durable learnings via `remember_experience`.
         - Use the user's original name for an app to recall a saved choice. Ask when installed apps are ambiguous. An explicit app for this task overrides the saved choice for this task only. To change a future default without launching, search the installed package and save or replace the user preference "App for <name>: <package>".
 
