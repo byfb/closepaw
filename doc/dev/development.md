@@ -73,6 +73,55 @@ LLM_BACKEND=local ./scripts/setup.sh
 
 The local backend uses LiquidAI's Leap SDK to run LFM models on-device. The model is downloaded automatically on first use and is a relatively large download.
 
+### Reusing an interactive test account
+
+Keep a separate AVD named `ClosePawLive` for manual sign-in tests. With
+`ANDROID_HOME` set, run `./scripts/live-emulator.sh` to open that existing
+device on `emulator-5582`. ClosePaw stores OAuth credentials in the device's
+encrypted app preferences. Let the account owner complete sign-in directly.
+Keep credentials, the AVD directory and browser sessions on the local machine.
+The provider can still expire or revoke the session.
+
+To update, pass a compatible APK signed by the same key to the script. It
+uses `install -r` and leaves the profile intact if installation fails. For
+real accounts, use a local release smoke build with normal TLS verification
+and verbose prompt logging disabled. Keep the signing key outside the project.
+
+Keep reset, uninstall, evaluation and instrumentation runs on a disposable
+device. Close the account AVD before running Gradle connected tests that can
+install and remove apps on every attached device. For targeted checks while
+both devices are running, use `adb -s` with the disposable device's serial.
+
+### Diagnosing missing GPT-Live speech on an emulator
+
+For long [`injectAudio` tests](https://github.com/google/android-emulator-webrtc/blob/master/proto/emulator_controller.proto),
+start capture first and keep a single stream open.
+Send the same short phrases before and after media playback and beyond the
+previous failure time. Add a quiet reference signal between phrases so the
+test can distinguish silence from a missing input signal.
+
+If a phrase disappears, compare Android input levels with the decoded audio
+at a local WebRTC peer. Repeat on the same AVD with ClosePaw stopped, using
+an independent `AudioRecord` in `VOICE_COMMUNICATION` mode and a silent
+`AudioTrack`. Keep screen recording and packet timing the same. A recorder
+can deliver frames filled with zeros while Android reports it as unsilenced.
+If the reference signal disappears in this control, check emulator input
+before investigating the voice service.
+
+On the Android 16 AVD, the `ranchu` audio HAL can report repeated
+`pcm_readi` I/O errors and insert silence, even with a WAV file as input.
+Check the times of the first read error, the missing phrase and the end
+of playback. An occasional late frame alone is inconclusive.
+
+```bash
+adb -s "$ANDROID_SERIAL" logcat -v time -s 'android.hardware.audio@7.1-impl.ranchu:D' \
+  | grep -E 'pcm_readi failed|pcm_writei failed|inserting .* of silence'
+```
+
+Ending and reopening the voice call creates a new recorder and may restore
+input temporarily. Repeat the test on physical hardware to check for a
+device-specific issue. Keep only timings, error codes and aggregate levels.
+
 ## Development Cycle
 
 The typical development loop:

@@ -13,6 +13,7 @@ AI-powered Android automation using accessibility services. Kotlin/Jetpack Compo
 
 **Architecture Docs**: `doc/main/`
 **Dev Workflow**: `doc/dev/development.md`
+**Interactive sign-in tests**: Reopen `ClosePawLive` with `./scripts/live-emulator.sh`. Preserve its app data. Use a separate disposable device for resets and instrumentation, and close the account emulator before running all-device Gradle tests.
 **Termux Shell**: `termux_shell` joins the agent tool roster when F-Droid Termux is installed, enabled, and bridge-ready. See `doc/main/app/termux_shell.md`.
 **Private workspace**: if `projects/` exists locally, treat it as ignored private agent state / artifacts. Do not link it from public repo docs.
 
