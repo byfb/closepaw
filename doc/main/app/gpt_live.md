@@ -31,20 +31,22 @@ icon also exposes **Start GPT-Live**. The shortcut uses a visible Activity to
 request microphone permission and start the foreground service, then returns to
 the previous screen. Repeated taps do not create another call.
 
-Open **Android Settings → Accessibility → ClosePaw**. Tap the **ClosePaw shortcut**
-label to choose where GPT-Live appears. The **Settings** entry beneath it also
-explains how to change the shortcut.
+Under **ClosePaw Settings → GPT-Live**, two rows show the current Android settings.
+The same pair is available from **Settings** on either ClosePaw accessibility page.
 
-- **Show the paw.** Check **Accessibility button**. Choose the floating location
-  if Android offers several locations. Tap the paw to start GPT-Live and tap it
-  again to hang up. Both actions keep the automation service running.
-- **Hide the paw.** Check **Volume keys** first, then clear **Accessibility
-  button**. Android 16 disables the service when its last shortcut is removed.
-  The volume key shortcut keeps automation available without a floating paw.
+- **ClosePaw → Use ClosePaw** is the master switch for phone automation.
+- **ClosePaw GPT-Live → ClosePaw GPT-Live shortcut** controls the paw. Select
+  **Accessibility button** and choose the floating location if prompted. Turn off
+  the shortcut to hide the paw. Automation stays on even with no other shortcuts.
 
-Android manages the shortcut choices. Changing the ClosePaw selection leaves
-other apps' floating shortcuts alone. If the old **ClosePaw voice chat** shortcut
-disappears after an update, select **ClosePaw** on the same page.
+Tap the paw once to start GPT-Live and again to hang up. If automation is off,
+the paw opens a prompt to visit Accessibility settings. Only you can enable the
+service. If Android opens the Accessibility list, tap the matching entry.
+
+**Upgrading from 0.4.1.** Android may keep the old **ClosePaw shortcut** as a
+sliders icon. Tapping it toggles automation. To remove it, turn off **ClosePaw
+shortcut** while leaving **Use ClosePaw** on. Select **ClosePaw GPT-Live** for the
+paw. Volume keys are optional.
 
 **Add Quick Settings tile** (Android 13+) requests the system tile. On Android 12,
 add GPT-Live using Quick Settings' Edit menu. Tap the tile to start voice, or tap

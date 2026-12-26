@@ -221,7 +221,8 @@ internal fun SettingsNavigationRow(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    leadingIcon: @Composable (() -> Unit)? = null,
 ) {
     Surface(
         modifier = modifier
@@ -236,6 +237,10 @@ internal fun SettingsNavigationRow(
             modifier = Modifier.padding(MaterialTheme.closePaw.spacing.cardPadding),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (leadingIcon != null) {
+                leadingIcon()
+                Spacer(Modifier.width(MaterialTheme.closePaw.spacing.md))
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,

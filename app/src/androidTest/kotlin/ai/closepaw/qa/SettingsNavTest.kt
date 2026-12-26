@@ -67,7 +67,7 @@ class SettingsNavTest {
         compose.onNodeWithText("System & Debug").assertExists()
     }
 
-    @Test fun voice_has_one_accessibility_setup_action_before_and_after_enabling() {
+    @Test fun voice_keeps_both_controls_visible_when_the_service_changes() {
         val enabled = mutableStateOf(false)
         var clicks = 0
         compose.setContent {
@@ -78,13 +78,11 @@ class SettingsNavTest {
             )
         }
         compose.onNodeWithText("GPT-Live").performClick()
-        val setup = "Set up ClosePaw accessibility shortcut"
-        val floating = "Set up floating voice button"
-        compose.onAllNodesWithText(floating).assertCountEquals(0)
-        compose.onNodeWithText(setup).performScrollTo().performClick()
+        compose.onNodeWithText("ClosePaw GPT-Live").assertExists()
+        compose.onNodeWithText("ClosePaw").performScrollTo().performClick()
         compose.runOnIdle { enabled.value = true }
-        compose.onAllNodesWithText(setup).assertCountEquals(0)
-        compose.onNodeWithText(floating).performScrollTo().performClick()
+        compose.onNodeWithText("ClosePaw GPT-Live").assertExists()
+        compose.onNodeWithText("ClosePaw").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(2, clicks) }
     }
 

@@ -17,5 +17,5 @@
     <string name="ui_on_screen_questions_hint">关闭后，语音任务会以语音提问和取得批准。文字聊天会在屏幕上提问。</string>
     <string name="ui_waiting_for_voice">轮到你说话</string>
     <string name="ui_answer_by_voice">用语音回答</string>
-    <string name="accessibility_service_description">点一下 ClosePaw 快捷方式即可开启 GPT-Live，再点一下即可挂断。\n\nClosePaw 是在设备上运行的自动化助手。经你授权后，仅在你启动任务时读取屏幕，执行点按、滑动和文字输入。它不会在后台运行或监控其他应用。</string>
+    <string name="accessibility_service_description">“使用 ClosePaw”是自动化服务的总开关。要显示脚印，请在“无障碍”中选择“ClosePaw GPT-Live”。\n\nClosePaw 是在设备上运行的自动化助手。经你授权后，仅在你启动任务时读取屏幕，执行点按、滑动和文字输入。它不会在后台运行或监控其他应用。</string>
 </resources>
