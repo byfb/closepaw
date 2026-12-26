@@ -183,7 +183,7 @@
     <string name="ui_display_mode">显示模式</string>
     <string name="ui_virtual_display">虚拟荧幕</string>
     <string name="ui_sign_in_to_chatgpt">登录 ChatGPT</string>
-    <string name="ui_enable_accessibility">启用无障碍服务</string>
+    <string name="ui_enable_accessibility">设置 ClosePaw 无障碍快捷方式</string>
     <string name="ui_voice">声线</string>
     <string name="ui_reply_language">回覆语言</string>
     <string name="ui_tone">语气</string>
@@ -206,9 +206,11 @@
     <string name="ui_clear_voice_context">清除语音背景</string>
     <string name="ui_shortcuts">快捷方式</string>
     <string name="ui_set_up_floating_voice_button">设置语音悬浮按钮</string>
-    <string name="ui_accessibility_voice_chat">ClosePaw 语音聊天</string>
     <string name="ui_accessibility_voice_toggle">开启或结束 GPT-Live</string>
-    <string name="ui_accessibility_voice_shortcut_description">选择无障碍按钮。点一下即可开始 GPT-Live 语音聊天，再点一下即可挂断。</string>
+    <string name="ui_gpt_live_floating_shortcut">GPT-Live 浮动快捷方式</string>
+    <string name="ui_gpt_live_floating_instructions">点按“ClosePaw 快捷方式”文字，勾选“无障碍按钮”即可显示脚印，取消勾选即可隐藏。</string>
+    <string name="ui_gpt_live_floating_keep_service">若要隐藏脚印并保留自动化功能，请先勾选“音量键”。</string>
+    <string name="ui_gpt_live_choose_shortcuts">选择快捷方式</string>
     <string name="ui_start_gpt_live">启动 GPT-Live</string>
     <string name="ui_long_press_closepaw_to_add_the_voice_shortcut">长按 ClosePaw 图示即可加入语音快捷方式。</string>
     <string name="ui_add_voice_shortcut">加入语音快捷方式</string>

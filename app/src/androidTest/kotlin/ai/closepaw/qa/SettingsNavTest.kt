@@ -1,5 +1,7 @@
 package ai.closepaw.qa
 
+import ai.closepaw.ui.settings.OpenAiAuthUiState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -63,6 +65,27 @@ class SettingsNavTest {
         compose.onAllNodesWithText("Sign In").assertCountEquals(0)
         compose.onNodeWithText("Agent Behavior").assertExists()
         compose.onNodeWithText("System & Debug").assertExists()
+    }
+
+    @Test fun voice_has_one_accessibility_setup_action_before_and_after_enabling() {
+        val enabled = mutableStateOf(false)
+        var clicks = 0
+        compose.setContent {
+            TestSettingsSheet(
+                auth = OpenAiAuthUiState.SignedIn(null),
+                accessibilityEnabled = enabled.value,
+                onAccessibilityClick = { clicks++ },
+            )
+        }
+        compose.onNodeWithText("GPT-Live").performClick()
+        val setup = "Set up ClosePaw accessibility shortcut"
+        val floating = "Set up floating voice button"
+        compose.onAllNodesWithText(floating).assertCountEquals(0)
+        compose.onNodeWithText(setup).performScrollTo().performClick()
+        compose.runOnIdle { enabled.value = true }
+        compose.onAllNodesWithText(setup).assertCountEquals(0)
+        compose.onNodeWithText(floating).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(2, clicks) }
     }
 
     @Test fun voice_worker_settings_return_to_voice_preferences() {

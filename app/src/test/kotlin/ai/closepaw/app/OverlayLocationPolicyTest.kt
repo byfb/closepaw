@@ -75,6 +75,14 @@ class OverlayLocationPolicyTest {
     }
 
     @Test
+    fun `delayed voice shortcut events preserve the underlying screen and listening indicator`() {
+        for (shortcut in listOf("GptLiveShortcutActivity", "GptLiveAccessibilityShortcutActivity")) {
+            val event = resolveUserLocation("ai.closepaw", "ai.closepaw", "ai.closepaw.voice.$shortcut")
+            assertThat(event).isNull()
+        }
+    }
+
+    @Test
     fun `resolve user location detects other app`() {
         val location = resolveUserLocation(
             appPackage = "ai.closepaw",

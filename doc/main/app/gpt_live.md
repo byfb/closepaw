@@ -31,12 +31,20 @@ icon also exposes **Start GPT-Live**. The shortcut uses a visible Activity to
 request microphone permission and start the foreground service, then returns to
 the previous screen. Repeated taps do not create another call.
 
-For a draggable system button, tap **Set up floating voice button** and select
-**ClosePaw voice chat** in Android Accessibility settings. Assign the
-**Accessibility button** shortcut and choose the floating location. Drag the
-button to either edge of the screen. Tap it to start GPT-Live over another app
-and tap it again to hang up. Keep the ClosePaw accessibility service enabled for
-phone actions. If several features share the shortcut, Android shows a chooser.
+Open **Android Settings → Accessibility → ClosePaw**. Tap the **ClosePaw shortcut**
+label to choose where GPT-Live appears. The **Settings** entry beneath it also
+explains how to change the shortcut.
+
+- **Show the paw.** Check **Accessibility button**. Choose the floating location
+  if Android offers several locations. Tap the paw to start GPT-Live and tap it
+  again to hang up. Both actions keep the automation service running.
+- **Hide the paw.** Check **Volume keys** first, then clear **Accessibility
+  button**. Android 16 disables the service when its last shortcut is removed.
+  The volume key shortcut keeps automation available without a floating paw.
+
+Android manages the shortcut choices. Changing the ClosePaw selection leaves
+other apps' floating shortcuts alone. If the old **ClosePaw voice chat** shortcut
+disappears after an update, select **ClosePaw** on the same page.
 
 **Add Quick Settings tile** (Android 13+) requests the system tile. On Android 12,
 add GPT-Live using Quick Settings' Edit menu. Tap the tile to start voice, or tap

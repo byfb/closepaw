@@ -39,6 +39,9 @@ internal fun testModelCatalog(): ModelCatalog = ModelCatalog.fromJson(
 internal fun TestSettingsSheet(
     llmBackend: LLMBackendType = LLMBackendType.OPENAI,
     selectedModel: String = "gpt-5.2",
+    accessibilityEnabled: Boolean = true,
+    onAccessibilityClick: () -> Unit = {},
+    auth: OpenAiAuthUiState = OpenAiAuthUiState.SignedOut,
     onDismiss: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -67,11 +70,11 @@ internal fun TestSettingsSheet(
             onTraceEnabledChange = {},
             browserScriptEnabled = false,
             onBrowserScriptEnabledChange = {},
-            isAccessibilityEnabled = true,
+            isAccessibilityEnabled = accessibilityEnabled,
             isOverlayEnabled = true,
-            onAccessibilityClick = {},
+            onAccessibilityClick = onAccessibilityClick,
             onOverlayClick = {},
-            openAiAuthUiState = OpenAiAuthUiState.SignedOut,
+            openAiAuthUiState = auth,
             onStartOAuth = {},
             onCancelOAuth = {},
             onSignOut = {},
