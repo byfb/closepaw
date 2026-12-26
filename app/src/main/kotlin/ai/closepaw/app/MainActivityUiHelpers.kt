@@ -1,5 +1,6 @@
 package ai.closepaw.app
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -18,8 +19,14 @@ internal fun LFMLLMClient.ModelLoadingState.toUiStatus(): ModelLoadingStatus {
     }
 }
 
-internal fun openAccessibilitySettings(context: Context) {
-    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+internal fun accessibilitySettingsIntent(context: Context, target: Class<*>): Intent =
+    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+        // Android Settings highlights the requested row. Other implementations may ignore the hint.
+        putExtra(":settings:fragment_args_key", ComponentName(context, target).flattenToString())
+    }
+
+internal fun openAccessibilitySettings(context: Context, target: Class<*> = AgentService::class.java) {
+    context.startActivity(accessibilitySettingsIntent(context, target))
 }
 
 internal fun openOverlaySettings(context: Context) {

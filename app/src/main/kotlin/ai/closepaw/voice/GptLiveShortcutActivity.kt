@@ -1,7 +1,8 @@
 package ai.closepaw.voice
 
 import ai.closepaw.R
-
+import ai.closepaw.app.AgentService
+import ai.closepaw.app.openAccessibilitySettings
 import ai.closepaw.ui.theme.ClosePawTheme
 import android.Manifest
 import android.content.Context
@@ -40,6 +41,7 @@ open class GptLiveShortcutActivity : ComponentActivity() {
     private var requested = false
     private var message by mutableStateOf<String?>(null)
     private var failed by mutableStateOf(false)
+    private var needsAccessibility by mutableStateOf(false)
     private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startVoice() else showSetup(strings.getString(R.string.ui_microphone_access_is_required))
     }
@@ -54,7 +56,11 @@ open class GptLiveShortcutActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.Center) {
                         Text(message ?: strings.getString(R.string.ui_starting_gpt_live), style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(24.dp))
-                        if (failed) Button(onClick = {
+                        if (needsAccessibility) Button(onClick = {
+                            openAccessibilitySettings(this@GptLiveShortcutActivity)
+                            finish()
+                        }) { Text(strings.getString(R.string.ui_open_accessibility_settings)) }
+                        else if (failed) Button(onClick = {
                             startActivity(GptLiveWidget.settingsIntent(this@GptLiveShortcutActivity)); finish()
                         }) { Text(strings.getString(R.string.ui_open_voice_settings)) }
                         else CircularProgressIndicator()
@@ -73,6 +79,19 @@ open class GptLiveShortcutActivity : ComponentActivity() {
             if (toggleCall && firstLaunch) endCall() else finish()
             return
         }
+        // The paw may be assigned even when the user has turned automation off.
+        if (toggleCall && AgentService.instance == null) {
+            lifecycleScope.launch {
+                val enabled = withContext(Dispatchers.IO) { isAutomationEnabled() }
+                if (isFinishing) return@launch
+                if (enabled) requestMicrophone() else showAccessibilitySetup()
+            }
+            return
+        }
+        requestMicrophone()
+    }
+
+    private fun requestMicrophone() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             microphone.launch(Manifest.permission.RECORD_AUDIO)
         } else startVoice()
@@ -87,10 +106,10 @@ open class GptLiveShortcutActivity : ComponentActivity() {
                 }
                 if (!signedIn) { showSetup(strings.getString(R.string.ui_sign_in_to_chatgpt_to_use_gpt_live)); return@launch }
                 val accessibilityReady = withTimeoutOrNull(3000) {
-                    while (ai.closepaw.app.AgentService.instance == null) delay(100)
+                    while (AgentService.instance == null) delay(100)
                     true
                 } == true
-                if (!accessibilityReady) { showSetup(strings.getString(R.string.ui_enable_closepaw_accessibility_first)); return@launch }
+                if (!accessibilityReady) { showAccessibilitySetup(); return@launch }
                 if (isFinishing) return@launch
                 ContextCompat.startForegroundService(this@GptLiveShortcutActivity,
                     Intent(this@GptLiveShortcutActivity, GptLiveService::class.java).setAction(GptLiveService.ACTION_START))
@@ -106,6 +125,11 @@ open class GptLiveShortcutActivity : ComponentActivity() {
 
     private fun showSetup(text: String) { message = text; failed = true }
 
+    private fun showAccessibilitySetup() {
+        message = strings.getString(R.string.ui_enable_closepaw_accessibility_first)
+        needsAccessibility = true
+    }
+
     private fun endCall() {
         startService(Intent(this, GptLiveService::class.java).setAction(GptLiveService.ACTION_STOP))
         finish()
@@ -119,18 +143,7 @@ open class GptLiveShortcutActivity : ComponentActivity() {
     }
 }
 
-/** The service receives the system button click. Only starting the microphone needs a visible activity. */
+/** Android invokes this component directly, including with an empty explicit Intent. */
 class GptLiveAccessibilityShortcutActivity : GptLiveShortcutActivity() {
     override val toggleCall = true
-
-    companion object {
-        fun toggle(context: Context) {
-            if (LiveVoiceRuntime.state.value.running) {
-                context.startService(Intent(context, GptLiveService::class.java).setAction(GptLiveService.ACTION_STOP))
-            } else {
-                context.startActivity(Intent(context, GptLiveAccessibilityShortcutActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-        }
-    }
 }

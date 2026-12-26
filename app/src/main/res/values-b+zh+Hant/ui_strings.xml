@@ -183,7 +183,6 @@
     <string name="ui_display_mode">顯示模式</string>
     <string name="ui_virtual_display">虛擬螢幕</string>
     <string name="ui_sign_in_to_chatgpt">登入 ChatGPT</string>
-    <string name="ui_enable_accessibility">設定 ClosePaw 無障礙捷徑</string>
     <string name="ui_voice">聲線</string>
     <string name="ui_reply_language">回覆語言</string>
     <string name="ui_tone">語氣</string>
@@ -205,12 +204,14 @@
     <string name="ui_voice_context_cleared">已清除語音背景</string>
     <string name="ui_clear_voice_context">清除語音背景</string>
     <string name="ui_shortcuts">捷徑</string>
-    <string name="ui_set_up_floating_voice_button">設定語音懸浮按鈕</string>
     <string name="ui_accessibility_voice_toggle">開啟或結束 GPT-Live</string>
-    <string name="ui_gpt_live_floating_shortcut">GPT-Live 浮動捷徑</string>
-    <string name="ui_gpt_live_floating_instructions">點選「ClosePaw 捷徑」文字，勾選「無障礙按鈕」即可顯示腳印，取消勾選即可隱藏。</string>
-    <string name="ui_gpt_live_floating_keep_service">若要隱藏腳印並保留自動化功能，請先勾選「音量鍵」。</string>
-    <string name="ui_gpt_live_choose_shortcuts">選擇捷徑</string>
+    <string name="ui_closepaw_accessibility">ClosePaw 無障礙設定</string>
+    <string name="ui_accessibility_master">無障礙總開關</string>
+    <string name="ui_gpt_live_floating_shortcut">浮動腳印</string>
+    <string name="ui_paw_visible">已顯示</string>
+    <string name="ui_paw_hidden">已隱藏</string>
+    <string name="ui_service_shortcut_hint">滑桿圖示用來開關自動化服務。如要移除它，請關閉「ClosePaw 捷徑」。</string>
+    <string name="ui_accessibility_voice_shortcut_description">勾選「無障礙按鈕」即可顯示腳印。點一下腳印開啟 GPT-Live，再點一下掛斷。隱藏腳印不會影響 ClosePaw 無障礙服務。</string>
     <string name="ui_start_gpt_live">啟動 GPT-Live</string>
     <string name="ui_long_press_closepaw_to_add_the_voice_shortcut">長按 ClosePaw 圖示即可加入語音捷徑。</string>
     <string name="ui_add_voice_shortcut">加入語音捷徑</string>

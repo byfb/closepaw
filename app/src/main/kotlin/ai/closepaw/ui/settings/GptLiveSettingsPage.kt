@@ -74,11 +74,7 @@ internal fun GptLiveSettingsPage(
                     Text(strings.getString(R.string.ui_sign_in_to_chatgpt))
                 }
             }
-            if (!accessibilityEnabled) {
-                OutlinedButton(onClick = onAccessibilityClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(strings.getString(R.string.ui_enable_accessibility))
-                }
-            }
+            GptLiveAccessibilityOptions(onServiceClick = onAccessibilityClick)
             ListItem(
                 headlineContent = { Text(strings.getString(R.string.ui_on_screen_questions)) },
                 supportingContent = { Text(strings.getString(R.string.ui_on_screen_questions_hint)) },
@@ -146,11 +142,6 @@ internal fun GptLiveSettingsPage(
             }
 
             SectionHeader(strings.getString(R.string.ui_shortcuts))
-            if (accessibilityEnabled) {
-                OutlinedButton(onClick = onAccessibilityClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(strings.getString(R.string.ui_set_up_floating_voice_button))
-                }
-            }
             val shortcuts = remember(context) { context.getSystemService(android.content.pm.ShortcutManager::class.java) }
             if (shortcuts.isRequestPinShortcutSupported) {
                 OutlinedButton(onClick = {

@@ -1,6 +1,5 @@
 package ai.closepaw.app
 
-import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -18,7 +17,6 @@ import ai.closepaw.session.AgentSession
 import ai.closepaw.ui.overlay.compose.IslandOverlayHost
 import ai.closepaw.ui.overlay.compose.ServiceLifecycleOwner
 import ai.closepaw.ui.overlay.visualizer.ActionVisualizerManager
-import ai.closepaw.voice.GptLiveAccessibilityShortcutActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -97,19 +95,6 @@ class AgentService : AccessibilityService() {
     private var actionVisualizer: ActionVisualizerManager? = null
     private var currentPlatformMode: PlatformMode = PlatformMode.ACCESSIBILITY
     @Volatile private var isServiceActive = false
-
-    private var voiceButton: AccessibilityButtonController? = null
-    private val voiceButtonCallback = object : AccessibilityButtonController.AccessibilityButtonCallback() {
-        override fun onClicked(controller: AccessibilityButtonController) {
-            if (!isServiceActive) return
-            try {
-                GptLiveAccessibilityShortcutActivity.toggle(this@AgentService)
-            } catch (e: RuntimeException) {
-                Log.w(TAG, "Could not toggle GPT-Live from the accessibility button", e)
-            }
-        }
-    }
-
     private val viewerBridge by lazy {
         AgentServiceViewerBridge(
             logTag = TAG,
@@ -245,11 +230,6 @@ class AgentService : AccessibilityService() {
         super.onServiceConnected()
         isServiceActive = true
         instance = this
-        // The user can assign the shortcut after the service has connected.
-        voiceButton?.unregisterAccessibilityButtonCallback(voiceButtonCallback)
-        voiceButton = accessibilityButtonController.also {
-            it.registerAccessibilityButtonCallback(voiceButtonCallback)
-        }
         ai.closepaw.voice.GptLiveWidget.requestUpdate(applicationContext)
         Log.i(TAG, "AgentService connected")
 
@@ -346,8 +326,6 @@ class AgentService : AccessibilityService() {
 
     override fun onDestroy() {
         isServiceActive = false
-        voiceButton?.unregisterAccessibilityButtonCallback(voiceButtonCallback)
-        voiceButton = null
         _liveVoiceActive.value = false
         instance = null
         ai.closepaw.voice.LiveVoiceRuntime.onAgentUnavailable()

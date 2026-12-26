@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A service shortcut left over from 0.4.1 must be distinguishable from the GPT-Live paw. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#F7EFE6" android:pathData="M24,1a23,23 0,1 0,0 46a23,23 0,1 0,0 -46"/>
+    <path android:strokeColor="#A23C1D" android:strokeWidth="2.8" android:strokeLineCap="round"
+        android:pathData="M11,17h26M11,31h26"/>
+    <path android:strokeColor="#A23C1D" android:strokeWidth="2.8" android:fillColor="#F7EFE6"
+        android:pathData="M19,13a4,4 0,1 0,0 8a4,4 0,1 0,0 -8M29,27a4,4 0,1 0,0 8a4,4 0,1 0,0 -8"/>
+</vector>

@@ -183,7 +183,6 @@
     <string name="ui_display_mode">Display Mode</string>
     <string name="ui_virtual_display">Virtual Display</string>
     <string name="ui_sign_in_to_chatgpt">Sign in to ChatGPT</string>
-    <string name="ui_enable_accessibility">Set up ClosePaw accessibility shortcut</string>
     <string name="ui_voice">Voice</string>
     <string name="ui_reply_language">Reply language</string>
     <string name="ui_tone">Tone</string>
@@ -205,12 +204,14 @@
     <string name="ui_voice_context_cleared">Voice context cleared</string>
     <string name="ui_clear_voice_context">Clear voice context</string>
     <string name="ui_shortcuts">Shortcuts</string>
-    <string name="ui_set_up_floating_voice_button">Set up floating voice button</string>
     <string name="ui_accessibility_voice_toggle">Start or end GPT-Live</string>
-    <string name="ui_gpt_live_floating_shortcut">GPT-Live floating shortcut</string>
-    <string name="ui_gpt_live_floating_instructions">In ClosePaw shortcut, check Accessibility button to show the paw. Uncheck it to hide the paw.</string>
-    <string name="ui_gpt_live_floating_keep_service">To keep automation on when hiding the paw, select Volume keys first.</string>
-    <string name="ui_gpt_live_choose_shortcuts">Choose shortcuts</string>
+    <string name="ui_closepaw_accessibility">ClosePaw accessibility</string>
+    <string name="ui_accessibility_master">Automation service</string>
+    <string name="ui_gpt_live_floating_shortcut">Floating paw</string>
+    <string name="ui_paw_visible">Visible</string>
+    <string name="ui_paw_hidden">Hidden</string>
+    <string name="ui_service_shortcut_hint">The sliders button turns automation on or off. To remove it, turn off ClosePaw shortcut.</string>
+    <string name="ui_accessibility_voice_shortcut_description">Select Accessibility button to show the paw. Tap the paw to start GPT-Live and tap again to hang up. Hiding it keeps the ClosePaw service unchanged.</string>
     <string name="ui_start_gpt_live">Start GPT-Live</string>
     <string name="ui_long_press_closepaw_to_add_the_voice_shortcut">Long-press ClosePaw to add the voice shortcut.</string>
     <string name="ui_add_voice_shortcut">Add voice shortcut</string>

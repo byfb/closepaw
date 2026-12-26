@@ -17,5 +17,5 @@
     <string name="ui_on_screen_questions_hint">關閉後，語音任務會以語音提問和取得批准。文字聊天會在畫面上提問。</string>
     <string name="ui_waiting_for_voice">輪到你說話</string>
     <string name="ui_answer_by_voice">用語音回答</string>
-    <string name="accessibility_service_description">點一下 ClosePaw 捷徑即可開啟 GPT-Live，再點一下即可掛線。\n\nClosePaw 是在裝置上執行的自動化助理。經你授權後，只在你啟動任務時讀取畫面，並執行點按、滑動和文字輸入。它不會在背景運行或監控其他應用程式。</string>
+    <string name="accessibility_service_description">「使用 ClosePaw」是自動化服務的總開關。要顯示腳印，請在「無障礙」中選擇「ClosePaw GPT-Live」。\n\nClosePaw 是在裝置上執行的自動化助理。經你授權後，只在你啟動任務時讀取畫面，並執行點按、滑動和文字輸入。它不會在背景運行或監控其他應用程式。</string>
 </resources>
