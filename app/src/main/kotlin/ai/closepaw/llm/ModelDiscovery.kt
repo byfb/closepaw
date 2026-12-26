@@ -43,7 +43,7 @@ object ModelDiscovery {
     const val OPENAI_BASE_URL = "https://api.openai.com/v1"
     const val CODEX_BASE_URL = "https://chatgpt.com/backend-api/codex"
     // Use a released Codex CLI version. The catalog omits models that require a newer client.
-    internal const val CODEX_CLIENT_VERSION = "0.172.0"
+    internal const val CODEX_CLIENT_VERSION = "0.180.0"
 
     private const val TAG = "ModelDiscovery"
     private const val MAX_DISPLAY_NAME_LEN = 80
@@ -190,9 +190,22 @@ object ModelDiscovery {
                 supportsVision = supportsVision,
                 created = created,
                 supportedReasoningEfforts = readReasoningEfforts(obj),
+                fastServiceTier = if (provider == LLMProvider.OPENAI_CODEX) readFastTier(obj) else null,
             ),
             created = created,
         )
+    }
+
+    private fun readFastTier(obj: JsonObject): String? {
+        // The ChatGPT catalog labels the priority tier "Fast". Prefer its wire ID
+        // over the old speed list, even when a new catalog explicitly lists no tiers.
+        val tiers = obj["service_tiers"] as? JsonArray
+        if (tiers != null) {
+            return tiers.firstNotNullOfOrNull { tier ->
+                (tier as? JsonObject)?.stringOrNull("id")?.takeIf { it == "priority" || it == "fast" }
+            }
+        }
+        return "priority".takeIf { (obj["additional_speed_tiers"] as? JsonArray)?.containsString("fast") == true }
     }
 
     private fun readReasoningEfforts(obj: JsonObject): List<String>? {

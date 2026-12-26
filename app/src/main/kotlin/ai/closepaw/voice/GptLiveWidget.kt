@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.widget.RemoteViews
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
@@ -55,21 +56,36 @@ class GptLiveWidget : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, GptLiveWidget::class.java))
             if (ids.isEmpty()) return@withContext
-            val ready = AgentService.instance != null &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
-                runCatching { AuthStoreHolder.get(context).has(LLMProvider.OPENAI_CODEX) }.getOrDefault(false)
-            manager.updateAppWidget(ids, views(context, LiveVoiceRuntime.state.value, ready))
+            val setupIssue = when {
+                !runCatching { AuthStoreHolder.get(context).has(LLMProvider.OPENAI_CODEX) }.getOrDefault(false) ->
+                    R.string.ui_not_signed_in
+                AgentService.instance == null -> R.string.gpt_live_widget_accessibility_off
+                ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ->
+                    R.string.gpt_live_widget_mic_off
+                else -> null
+            }
+            manager.updateAppWidget(ids, views(context, LiveVoiceRuntime.state.value, setupIssue, LiveVoiceRuntime.task.value))
         } }
 
-        internal fun views(context: Context, voice: LiveVoiceState, setupReady: Boolean): RemoteViews {
+        internal fun views(
+            context: Context, voice: LiveVoiceState, @StringRes setupIssue: Int?,
+            task: LiveTaskStatus = LiveTaskStatus.NONE,
+        ): RemoteViews {
             val strings = ai.closepaw.ui.theme.appResources(context)
-            val enabled = setupReady && voice.canReceiveSpeech
-            val statusText = strings.getString(if (enabled) R.string.ui_enabled else R.string.gpt_live_widget_preview)
-            val unmute = setupReady && voice.phase == LiveVoicePhase.Active && voice.muted && !voice.preview && !voice.audioInterrupted
+            val status = when {
+                !voice.running && setupIssue != null -> LiveStatus.SETUP
+                voice.phase == LiveVoicePhase.Idle -> LiveStatus.READY
+                voice.phase == LiveVoicePhase.Active && voice.muted && !voice.preview && !voice.audioInterrupted -> LiveStatus.MUTED
+                else -> liveStatus(voice, task)
+            }
+            val statusText = strings.getString(if (status == LiveStatus.SETUP) requireNotNull(setupIssue) else status.label)
+            val unmute = status == LiveStatus.MUTED && setupIssue == null
             val label = strings.getString(when {
-                unmute -> R.string.ui_unmute_gpt_live
+                unmute -> R.string.gpt_live_widget_unmute
+                voice.phase == LiveVoicePhase.Connecting -> R.string.ui_cancel
                 voice.running -> if (voice.preview) R.string.ui_stop_preview else R.string.ui_end_voice
-                !setupReady -> R.string.ui_set_up_voice
+                setupIssue != null -> R.string.ui_set_up_voice
+                status == LiveStatus.DISCONNECTED -> R.string.gpt_live_widget_reconnect
                 else -> R.string.ui_start_voice
             })
             val action = when {
@@ -77,18 +93,23 @@ class GptLiveWidget : AppWidgetProvider() {
                     Intent(context, GptLiveService::class.java).setAction(GptLiveService.ACTION_MUTE), PendingIntent.FLAG_IMMUTABLE)
                 voice.running -> PendingIntent.getService(context, 7305,
                     Intent(context, GptLiveService::class.java).setAction(GptLiveService.ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
-                !setupReady -> PendingIntent.getActivity(context, 7303, settingsIntent(context),
+                setupIssue != null -> PendingIntent.getActivity(context, 7303, settingsIntent(context),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 else -> PendingIntent.getForegroundService(context, 7306,
                     Intent(context, GptLiveService::class.java).setAction(GptLiveService.ACTION_START), PendingIntent.FLAG_IMMUTABLE)
             }
-            val button = android.R.id.background
             return RemoteViews(context.packageName, R.layout.gpt_live_widget).apply {
-                setTextViewText(button, statusText)
-                setTextColor(button, context.getColor(if (enabled) R.color.live_dark_ink else android.R.color.white))
-                setColorStateList(button, "setBackgroundTintList", if (enabled) R.color.live_listening else R.color.live_ready)
-                setContentDescription(button, strings.getString(R.string.gpt_live_widget_accessibility, statusText, label))
-                setOnClickPendingIntent(button, action)
+                val ink = context.getColor(status.ink)
+                setColorStateList(android.R.id.background, "setBackgroundTintList", status.background)
+                setInt(R.id.widget_mic, "setColorFilter", ink)
+                setTextColor(R.id.widget_name, ink)
+                setTextViewText(R.id.widget_status, statusText)
+                setTextColor(R.id.widget_status, ink)
+                setTextViewText(R.id.widget_action, label)
+                setColorStateList(R.id.widget_action, "setBackgroundTintList", status.ink)
+                setTextColor(R.id.widget_action, context.getColor(status.background))
+                setContentDescription(R.id.widget_button, strings.getString(R.string.gpt_live_widget_accessibility, statusText, label))
+                setOnClickPendingIntent(R.id.widget_button, action)
             }
         }
     }

@@ -1,7 +1,7 @@
 # Settings & Configuration
 
 > User settings, preferences, and configuration persistence.
-> Last updated: 2026-10-31 (appearance and custom instructions)
+> Last updated: 2026-12-26 (instruction interview and browser sign-in)
 
 ## Overview
 
@@ -37,6 +37,13 @@ Each field accepts up to 12,000 characters. Empty fields restore the base behavi
 Existing calls and chats retain their configuration; runtime tool permissions and
 approval checks still apply. Text is stored on the device and sent to the selected
 model as instructions when that call or task runs.
+
+**Let AI draft my instructions** starts an optional three-question interview
+from this page. The selected model receives only the current interview transcript.
+Built-in questions and local drafting take over when the model is unavailable or
+does not reply within 20 seconds. Drafts append to both editors on the device.
+**Undo draft** restores the original text, including unsaved edits. Nothing is
+applied until **Save**. First-run setup is unchanged.
 
 ### LLM Backend
 
@@ -277,6 +284,11 @@ only from an explicit row action. Setting changes apply to the next session beca
 - Per-provider generation counter for cache invalidation in `LLMClientFactory`.
 
 ### Security
+
+Browser sign-in waits up to 10 minutes for the current OAuth attempt on the
+device loopback interface. ClosePaw ignores stale callbacks, malformed requests
+and browser preconnections. Cancel closes the listener. After a timeout, start
+a new attempt in ClosePaw. The old browser URL belongs to the previous attempt.
 
 - Credentials are persisted only in `EncryptedSharedPreferences` (AES256-GCM via `MasterKey`). No plaintext fallback file. If KeyStore init throws, the exception propagates — `AuthStore` does not silently degrade to memory. Caller decides whether to surface a "secure storage unavailable" error. JVM tests inject `FakeSharedPreferences` via the `prefsProvider` constructor parameter.
 - API keys are masked in UI input fields and not emitted in normal debug logs.

@@ -28,6 +28,8 @@ class LLMClientFactory(
         private val baseUrlOverrides: Map<LLMProvider, String> = emptyMap(),
         private val clientOverride: LLMClient? = null,
         private val reasoningEffort: String? = null,
+        private val fastModeModel: String? = null,
+        private val logContent: Boolean = true,
 ) {
     companion object {
         private const val TAG = "LLMClientFactory"
@@ -99,14 +101,17 @@ class LLMClientFactory(
             LLMProvider.OPENAI_API ->
                     when (entry.api) {
                         ApiType.RESPONSE ->
-                                OpenAIResponseClient(store.requireApiKey(LLMProvider.OPENAI_API), baseUrl, effort)
+                                OpenAIResponseClient(store.requireApiKey(LLMProvider.OPENAI_API), baseUrl, effort, logContent)
                         ApiType.CHAT ->
-                                ChatCompletionClient(store.requireApiKey(LLMProvider.OPENAI_API), baseUrl, effort)
+                                ChatCompletionClient(store.requireApiKey(LLMProvider.OPENAI_API), baseUrl, effort, logContent)
                     }
             LLMProvider.OPENAI_CODEX ->
                     CodexResponseClient(
                             headerSupplier = { store.codexHeaders(LLMProvider.OPENAI_CODEX) },
                             reasoningEffort = effort,
+                            logContent = logContent,
+                            // A replacement model must not inherit another model's paid tier.
+                            fastServiceTier = entry.fastServiceTier.takeIf { entry.name == fastModeModel },
                     )
             LLMProvider.OTHER -> {
                 // Hard-require a non-blank baseUrl at this boundary. If anything upstream
@@ -118,7 +123,7 @@ class LLMClientFactory(
                 if (otherBaseUrl.isNullOrBlank()) {
                     throw MissingCredential(LLMProvider.OTHER)
                 }
-                ChatCompletionClient(store.requireApiKey(LLMProvider.OTHER), otherBaseUrl, effort)
+                ChatCompletionClient(store.requireApiKey(LLMProvider.OTHER), otherBaseUrl, effort, logContent)
             }
             LLMProvider.LOCAL_LFM ->
                     throw IllegalStateException(

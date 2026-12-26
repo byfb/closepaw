@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.LifecycleOwner
 import androidx.savedstate.SavedStateRegistryOwner
 import ai.closepaw.platform.OverlayTouchGate
@@ -119,6 +120,7 @@ class IslandOverlayHost(
                     onMute = { voiceControl(GptLiveService.ACTION_MUTE) },
                     onEndVoice = { voiceControl(GptLiveService.ACTION_STOP) },
                 ) else StatusIslandCompose(
+                    modifier = Modifier.keepScreenOnWhileActive(mode, voice.running),
                     text = if (text.isBlank()) uiResources().getString(R.string.ui_worker_progress) else text,
                     color = colorResource(status.background),
                     ink = colorResource(status.ink),

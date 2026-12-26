@@ -101,6 +101,7 @@ class ModelDiscoveryCache(context: Context) {
             created = d.created.takeIf { it != 0L },
             api = d.entry.api,
             reasoningEfforts = d.entry.supportedReasoningEfforts,
+            fastServiceTier = d.entry.fastServiceTier,
         )
 
         private const val DEFAULT_CONTEXT = 128_000
@@ -133,6 +134,7 @@ class ModelDiscoveryCache(context: Context) {
                     supportsVision = slim.supportsVision == true,
                     created = created,
                     supportedReasoningEfforts = slim.reasoningEfforts,
+                    fastServiceTier = slim.fastServiceTier,
                 ),
                 created = created,
             )
@@ -148,5 +150,6 @@ class ModelDiscoveryCache(context: Context) {
         @SerialName("k") val created: Long? = null,
         @SerialName("a") val api: ApiType = ApiType.CHAT,
         @SerialName("r") val reasoningEfforts: List<String>? = null,
+        @SerialName("f") val fastServiceTier: String? = null,
     )
 }

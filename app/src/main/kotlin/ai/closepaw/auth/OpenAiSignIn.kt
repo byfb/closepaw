@@ -56,6 +56,8 @@ suspend fun openAiSignIn(
             }.start()
         }
 
+        // Free the port before exchanging tokens, which can take several seconds.
+        server.stop()
         // 4. Process callback
         when (callbackResult) {
             is OAuthCallbackServer.CallbackResult.Error -> {

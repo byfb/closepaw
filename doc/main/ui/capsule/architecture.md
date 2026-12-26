@@ -5,7 +5,7 @@
 > -> See: [state_machine.md](state_machine.md) for formal state vector and transition rules.
 > -> See: [user_flows.md](user_flows.md) for location x platform interaction matrix.
 > -> See: [voice.md](voice.md) for voice-input (microphone leadingIcon, controller, permission flow).
-> Last updated: 2026-05-17
+> Last updated: 2026-12-26
 
 ## Architecture
 
@@ -15,6 +15,14 @@
 - **CapsuleControlBar** — control-bar composable: action-button cluster (mode-driven Takeover / Resume / Done / Always / Session / Reject / Stop / Close) on the left, nav-button cluster (Minimize / OpenApp / OpenViewer, gated by `NavSpec`) on the right.
 - **CapsuleInputBar** — text-field + send composable. Owns the draft state and the `pendingInputText` / `clearDraft` / `inputEnabled` lifecycle. Exposes a single `onSubmit(text)` callback; routing (Hidden → onSend / WaitingForInput → onUserResponse / else → onSupplement) lives in the orchestrator. Optional `voice: VoiceMicDeps?` parameter wires the mic `leadingIcon` (see [voice.md](voice.md)); null means voice path is unavailable to this caller and the mic icon is hidden.
 - **CapsuleBinding** — value type bridging the agent runtime and a UI host. Wraps the three StateFlows (`mode`, `platformMode`, `isStopPending`) and the two callbacks (`onStopRequested`, `onApprovalResolved`) the chat surface needs from `CapsuleStateHolder`. `InertCapsuleBinding` is the unbound-runtime fallback so `ChatScreen` can render its idle state without reaching for `AgentService.instance`. Activities (e.g. `MainActivity`) build the live binding from the service.
+
+## Screen timeout
+
+The chat, collapsed status pill, floating summary and controls apply Compose's
+`keepScreenOn()` while a task is active or GPT-Live is connecting or running.
+The screen stays on while the agent waits for input or approval. Completion,
+errors and idle sessions release the request once the call has also ended.
+The system continues to control the brightness level and manual screen lock.
 
 ## CapsuleMode
 

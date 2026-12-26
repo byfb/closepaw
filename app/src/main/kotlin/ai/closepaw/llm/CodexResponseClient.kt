@@ -32,6 +32,7 @@ class CodexResponseClient(
     private val headerSupplier: suspend () -> CodexHeaders,
     private val reasoningEffort: String? = null,
     private val logContent: Boolean = true,
+    private val fastServiceTier: String? = null,
 ) : LLMClient() {
 
     companion object {
@@ -40,6 +41,15 @@ class CodexResponseClient(
     }
 
     private val httpClient: OkHttpClient = buildHttpClient()
+
+    internal fun buildRequestBody(
+        systemPrompt: String,
+        inputItems: List<ResponseInputItem>,
+        tools: List<FunctionTool>,
+        model: String,
+    ) = CodexRequestBuilder.buildRequestBody(
+        systemPrompt, inputItems, tools, model, reasoningEffort, fastServiceTier,
+    )
 
     // ── Non-streaming ────────────────────────────────────────────────────
 
@@ -56,7 +66,7 @@ class CodexResponseClient(
         if (logContent) LlmLogger.logInput(TAG, systemPrompt, inputItems, tools)
 
         CloudLlmRetry.executeWithRetry(tag = TAG, operationName = "codex chatWithTools") {
-            val body = CodexRequestBuilder.buildRequestBody(systemPrompt, inputItems, tools, model, reasoningEffort)
+            val body = buildRequestBody(systemPrompt, inputItems, tools, model)
             val request = buildRequest(body, headerSupplier())
 
             httpClient.newCall(request).execute().use { response ->
@@ -147,7 +157,7 @@ class CodexResponseClient(
                 tag = TAG,
                 emitToFlow = { event -> trySend(event) }
             ) { attempt, emitter ->
-                val body = CodexRequestBuilder.buildRequestBody(systemPrompt, inputItems, tools, model, reasoningEffort)
+                val body = buildRequestBody(systemPrompt, inputItems, tools, model)
                 val request = buildRequest(body, headerSupplier())
 
                 withContext(Dispatchers.IO) {

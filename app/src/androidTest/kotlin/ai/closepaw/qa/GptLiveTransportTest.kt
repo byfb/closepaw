@@ -6,6 +6,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.*
@@ -39,9 +41,15 @@ class GptLiveTransportTest {
 
     private suspend fun callOnce(context: android.content.Context, captureMicrophone: Boolean = true) {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context).createInitializationOptions())
+        val replying = AtomicBoolean(false)
         val audio = JavaAudioDeviceModule.builder(context)
-            .setAudioBufferCallback { _, _, _, _, _, _ ->
+            .setAudioBufferCallback { buffer, _, _, _, _, _ ->
                 android.os.SystemClock.sleep(10)
+                // A short, low-level test signal from the other peer. No recorded speech.
+                if (replying.get()) {
+                    val samples = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN).apply { clear() }.asShortBuffer()
+                    for (i in 0 until samples.capacity()) samples.put(i, (if (i % 96 < 48) 1400 else -1400).toShort())
+                }
                 System.nanoTime()
             }.createAudioDeviceModule().apply {
             setAudioRecordEnabled(false)
@@ -52,6 +60,7 @@ class GptLiveTransportTest {
         val candidateReady = CompletableDeferred<Unit>()
         val remoteEvents = Channel<String>(8)
         val localEvents = Channel<String>(8)
+        val playback = Channel<Boolean>(8)
         val remoteChannelReady = CompletableDeferred<DataChannel>()
         var remoteChannel: DataChannel? = null
         val remote = remoteFactory.createPeerConnection(PeerConnection.RTCConfiguration(emptyList()).apply {
@@ -85,7 +94,11 @@ class GptLiveTransportTest {
                 if (channel.state() == DataChannel.State.OPEN) remoteChannelReady.complete(channel)
             }
         })!!
-        if (!captureMicrophone) {
+        val source = if (captureMicrophone) remoteFactory.createAudioSource(MediaConstraints()) else null
+        val track = source?.let { remoteFactory.createAudioTrack("test-reply", it) }
+        if (track != null) {
+            remote.addTrack(track, listOf("reply"))
+        } else {
             // Model the server's sending transceiver without a local capture track.
             remote.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO,
                 RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_ONLY))
@@ -110,20 +123,56 @@ class GptLiveTransportTest {
             // single answer must include a usable candidate.
             candidateReady.await()
             remote.localDescription.description.also { assertTrue(it.contains("a=candidate:")) }
-        }, onEvent = { localEvents.trySend(it) }, onDisconnected = {}, captureMicrophone = captureMicrophone)
+        }, onEvent = { localEvents.trySend(it) }, onDisconnected = {}, captureMicrophone = captureMicrophone,
+            onPlaybackChanged = { playback.trySend(it) })
         try {
             transport.connect("local-test")
             val channel = remoteChannelReady.await()
+            if (captureMicrophone) {
+                val first = transport.lastMicrophoneFrameMs
+                withTimeout(4_000) { while (transport.lastMicrophoneFrameMs <= first) delay(20) }
+            }
             val event = """{"type":"input_transcript.added","item":{"text":"Open Settings"}}"""
             assertTrue(channel.send(DataChannel.Buffer(ByteBuffer.wrap(event.toByteArray()), false)))
             assertEquals(event, localEvents.receive())
             val feedback = """{"type":"session.context.append","content":[{"type":"input_text","text":"Done"}]}"""
             assertTrue(transport.send(feedback))
             assertEquals(feedback, remoteEvents.receive())
+            if (captureMicrophone) {
+                replying.set(true)
+                assertTrue(withTimeout(4_000) { playback.receive() })
+                delay(400)
+                replying.set(false)
+                assertFalse(withTimeout(4_000) { playback.receive() })
+                // A delegated player can own focus even after the assistant stops
+                // speaking. Keep AudioRecord alive while only silence is sent.
+                val audioManager = context.getSystemService(android.media.AudioManager::class.java)
+                fun recorder() = audioManager.activeRecordingConfigurations.single().clientAudioSessionId
+                val session = recorder()
+                transport.setInterrupted(true)
+                delay(500)
+                val paused = android.os.SystemClock.elapsedRealtime()
+                withTimeout(2_000) { while (transport.lastMicrophoneFrameMs <= paused) delay(20) }
+                assertEquals(session, recorder())
+                transport.setInterrupted(false)
+                val ended = android.os.SystemClock.elapsedRealtime()
+                withTimeout(2_000) { while (transport.lastMicrophoneFrameMs <= ended) delay(20) }
+                assertEquals(session, recorder())
+                replying.set(true)
+                assertTrue(withTimeout(4_000) { playback.receive() })
+                replying.set(false)
+                val followUp = """{"type":"turn.done","turn":{"role":"user","transcript":"Read this screen"}}"""
+                assertTrue(channel.send(DataChannel.Buffer(ByteBuffer.wrap(followUp.toByteArray()), false)))
+                assertEquals(followUp, localEvents.receive())
+            }
             transport.mute(true)
             transport.mute(false)
             if (!captureMicrophone) {
                 assertTrue(context.getSystemService(android.media.AudioManager::class.java).activeRecordingConfigurations.isEmpty())
+                assertEquals(0L, transport.lastMicrophoneFrameMs)
+            } else {
+                val resumed = android.os.SystemClock.elapsedRealtime()
+                withTimeout(4_000) { while (transport.lastMicrophoneFrameMs <= resumed) delay(20) }
             }
         } finally {
             withContext(NonCancellable) {
@@ -131,8 +180,9 @@ class GptLiveTransportTest {
                 assertFalse(transport.send("{}"))
                 transport.close()
                 remoteChannel?.unregisterObserver(); remoteChannel?.close(); remoteChannel?.dispose()
-                remote.close(); remote.dispose(); remoteFactory.dispose()
-                remoteEvents.close(); localEvents.close()
+                remote.close(); remote.dispose()
+                track?.dispose(); source?.dispose(); remoteFactory.dispose()
+                remoteEvents.close(); localEvents.close(); playback.close()
             }
         }
     }

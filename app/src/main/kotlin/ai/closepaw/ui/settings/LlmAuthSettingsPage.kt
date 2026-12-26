@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -20,6 +22,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -33,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import ai.closepaw.app.AuthStoreHolder
 import ai.closepaw.auth.AuthCredential
@@ -137,6 +141,8 @@ internal fun LlmAuthSettingsPage(
     onOtherModelIdChange: (String) -> Unit = {},
     reasoningEffort: String? = null,
     onReasoningEffortChange: (String?) -> Unit = {},
+    fastMode: Boolean = false,
+    onFastModeChange: (Boolean) -> Unit = {},
 ) {
     val strings = uiResources()
     // Initial tab: explicit caller request wins; else derive from selected model's provider mode.
@@ -218,6 +224,8 @@ internal fun LlmAuthSettingsPage(
                     modelCatalog = modelCatalog,
                     reasoningEffort = reasoningEffort,
                     onReasoningEffortChange = onReasoningEffortChange,
+                    fastMode = fastMode,
+                    onFastModeChange = onFastModeChange,
                     openAiAuthUiState = openAiAuthUiState,
                     onStartOAuth = { commitSignIn { onStartOAuth() } },
                     onCancelOAuth = onCancelOAuth,
@@ -340,6 +348,8 @@ private fun SignInTabContent(
     modelCatalog: ModelCatalog,
     reasoningEffort: String?,
     onReasoningEffortChange: (String?) -> Unit,
+    fastMode: Boolean,
+    onFastModeChange: (Boolean) -> Unit,
     openAiAuthUiState: OpenAiAuthUiState,
     onStartOAuth: () -> Unit,
     onCancelOAuth: () -> Unit,
@@ -373,11 +383,23 @@ private fun SignInTabContent(
         )
     }
     Spacer(modifier = Modifier.height(20.dp))
+    val model = modelCatalog.resolveOrNull(selectedModel)?.takeIf { it.provider == provider }
     ReasoningEffortDropdown(
-        entry = modelCatalog.resolveOrNull(selectedModel)?.takeIf { it.provider == provider },
+        entry = model,
         selectedEffort = reasoningEffort,
         onSelect = onReasoningEffortChange,
     )
+    if (signedIn && model?.fastServiceTier != null && model.name == selectedModel) {
+        ListItem(
+            headlineContent = { Text(strings.getString(R.string.ui_fast_mode)) },
+            supportingContent = { Text(strings.getString(R.string.ui_fast_mode_usage)) },
+            trailingContent = { Switch(checked = fastMode, onCheckedChange = null) },
+            modifier = Modifier.fillMaxWidth().toggleable(
+                value = fastMode, role = Role.Switch, onValueChange = onFastModeChange,
+            ),
+        )
+        Spacer(Modifier.height(20.dp))
+    }
     SettingsSection(title = strings.getString(R.string.ui_authentication)) {
         OpenAiAuthCard(
             state = openAiAuthUiState,

@@ -6,7 +6,9 @@ import ai.closepaw.ui.theme.ClosePawTheme
 import ai.closepaw.voice.LiveTaskStatus
 import ai.closepaw.voice.LiveVoicePhase
 import ai.closepaw.voice.LiveVoiceState
+import android.view.View
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,6 +20,35 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class FloatingSummaryTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun screenStaysOnUntilBothTaskAndCallHaveEnded() {
+        val mode = mutableStateOf<CapsuleMode>(CapsuleMode.Running("Reading"))
+        val voice = mutableStateOf(LiveVoiceState())
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            ClosePawTheme {
+                FloatingSummaryCompose(mode.value, voice.value, LiveTaskStatus.NONE, {}, {}, {}, {}, {})
+            }
+        }
+        fun assertScreenOn(expected: Boolean) = compose.runOnIdle { assertEquals(expected, view.keepScreenOn) }
+        assertScreenOn(true)
+        compose.runOnIdle { mode.value = CapsuleMode.WaitingForInput("Which one?", "id") }
+        assertScreenOn(true)
+        compose.runOnIdle { mode.value = CapsuleMode.Done("Finished") }
+        assertScreenOn(false)
+        compose.runOnIdle { voice.value = LiveVoiceState(phase = LiveVoicePhase.Connecting) }
+        assertScreenOn(true)
+        compose.runOnIdle {
+            mode.value = CapsuleMode.Hidden
+            voice.value = LiveVoiceState(phase = LiveVoicePhase.Active)
+        }
+        assertScreenOn(true)
+        compose.runOnIdle { voice.value = LiveVoiceState(phase = LiveVoicePhase.Error) }
+        assertScreenOn(false)
+        compose.runOnIdle { mode.value = CapsuleMode.Error("Stopped") }
+        assertScreenOn(false)
+    }
 
     @Test fun progressAndCaptionsUpdateWithoutLosingControls() {
         val mode = mutableStateOf<CapsuleMode>(CapsuleMode.Running("Opening Chrome"))

@@ -1,9 +1,13 @@
 package ai.closepaw.voice
 
-/** Reads PCM energy without retaining audio. Called only on WebRTC's playback thread. */
+/** Only the last audible timestamp crosses from the playback thread to the capture thread. */
 internal class PlaybackActivity {
-    private var lastSoundAt: Long? = null
+    @Volatile private var lastSoundAt: Long? = null
     private var active = false
+
+    // The UI holds "Replying" across short pauses. That longer hold must not hide
+    // the user's next utterance from the microphone watchdog.
+    fun possibleEcho(nowMs: Long) = lastSoundAt?.let { nowMs - it < 120 } == true
 
     fun accept(pcm16: ByteArray, nowMs: Long): Boolean? {
         var i = 0

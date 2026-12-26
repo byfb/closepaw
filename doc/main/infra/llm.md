@@ -1,7 +1,7 @@
 # LLM Integration
 
 > LLM clients, model catalog, streaming, and retry infrastructure.
-> Last updated: 2026-11-01 (account-scoped ChatGPT catalog)
+> Last updated: 2026-12-26 (Codex catalog and Fast mode)
 
 ## Overview
 
@@ -102,13 +102,19 @@ App-singleton (`ModelCatalogRepositoryHolder`) exposing `StateFlow<ModelCatalog>
 
 `refresh(provider, key, baseUrl)` supports OpenAI API and Other via `GET {baseUrl}/models`. Built-in providers use fixed URLs. Other passes the validated live URL to avoid a settings-debounce race.
 
-`refreshCodex()` obtains current OAuth headers from `AuthStore.codexHeaders` and queries `https://chatgpt.com/backend-api/codex/models` with `ModelDiscovery.CODEX_CLIENT_VERSION` as the `client_version` query parameter. It includes the account header when present. GPT-6.2 Sol and Astra both report a minimum client version of `0.166.0`. On the same account, `0.159.0` omitted them and `0.172.0` returned both.
+`refreshCodex()` obtains current OAuth headers from `AuthStore.codexHeaders` and queries `https://chatgpt.com/backend-api/codex/models` with the account header when present. The `client_version` query parameter follows [Codex CLI 0.180.0](https://learn.chatgpt.com/docs/changelog). This lets eligible accounts select `gpt-6.3-astra` in **Settings → LLM & Authentication → Sign In**. Refreshing preserves any still-available selection.
 
 The cache key includes the account and client version. Automatic refresh reuses a matching list for up to one hour. Manual refresh always queries the server. The picker reads `slug`, `visibility`, `context_window`, and `input_modalities` from each model and shows only visible entries. API-key model discovery uses the public [OpenAI Models API](https://developers.openai.com/api/reference/resources/models/methods/list).
 
 Discovery filters explicitly unsupported tool-calling and non-chat models. Entries use `"{provider.name.lowercase()}:{modelId}"` catalog keys. The compact disk cache preserves API routing and reasoning capabilities across restarts. Refresh is single-flight per provider, runs network/cache work on IO, propagates cancellation, and preserves the previous list on network errors or empty/unrecognized responses. Results for a superseded Other URL are ignored.
 
 All cloud providers share `SearchableGroupedModelPicker`: searchable choices, vendor grouping for multiple groups, and no extra header for a single group. Seed/discovered aliases produce one visible choice while preserving the selected catalog key. A refresh button shows progress and an inline failure; API providers require a key, Other also requires a valid URL, and Codex requires sign-in. Selecting a discovered Other model is not overwritten by the custom-model auto-selection rule.
+
+### Fast mode
+
+The [Fast switch](https://learn.chatgpt.com/docs/developer-commands#toggle-fast-mode-with-fast) appears for signed-in ChatGPT models that advertise a Fast tier. It defaults off and may increase quota usage. The picker and client use the same account-scoped catalog. The client sends the tier ID from `service_tiers` (usually `priority`) in `service_tier`. Older catalogs that only list `fast` in `additional_speed_tiers` use `priority`. An explicit empty tier list disables the option.
+
+Fast is saved separately for each model. New text and GPT-Live worker sessions snapshot the choice alongside reasoning effort. Restored sessions recheck tier support. Standard requests and requests routed to a replacement model omit `service_tier`.
 
 ### Reasoning effort
 

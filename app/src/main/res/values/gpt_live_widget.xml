@@ -3,7 +3,10 @@
     <string name="ui_tree_first">Text tree first</string>
     <string name="ui_tree_first_description">Read the text tree. Take a screenshot when needed.</string>
     <string name="gpt_live_widget_description">Talk to ClosePaw from your home screen</string>
-    <string name="gpt_live_widget_preview">Disabled</string>
+    <string name="gpt_live_widget_accessibility_off">Accessibility off</string>
+    <string name="gpt_live_widget_mic_off">Mic access off</string>
+    <string name="gpt_live_widget_unmute">Unmute</string>
+    <string name="gpt_live_widget_reconnect">Reconnect</string>
     <string name="gpt_live_widget_accessibility">GPT-Live. %1$s. %2$s.</string>
     <string name="ui_on_screen_questions">On-screen questions</string>
     <string name="ui_on_screen_questions_hint">Voice tasks ask and request approval aloud when this is off. Text chats use the screen.</string>

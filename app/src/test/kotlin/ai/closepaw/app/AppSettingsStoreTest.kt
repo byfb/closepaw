@@ -132,6 +132,24 @@ class AppSettingsStoreTest {
     }
 
     @Test
+    fun `Fast defaults off and is saved per model independently of reasoning`() {
+        val state = AppSettingsState(AppSettingsStore(context)).apply { load() }
+        val astra = "openai_codex:gpt-6.3-astra"
+        state.updateModel(astra)
+        assertThat(state.fastMode).isFalse()
+        state.updateReasoningEffort("high")
+        state.updateFastMode(true)
+        state.updateModel("openai_codex:gpt-6.2-sol")
+        assertThat(state.fastMode).isFalse()
+        val restored = AppSettingsState(AppSettingsStore(context)).apply { load() }
+        restored.updateModel(astra)
+        assertThat(restored.fastMode).isTrue()
+        assertThat(restored.reasoningEffort).isEqualTo("high")
+        restored.updateFastMode(false)
+        assertThat(AppSettingsStore(context).load().fastModeModels).isEmpty()
+    }
+
+    @Test
     fun `reasoning effort persists per model and default removes the override`() {
         val state = AppSettingsState(AppSettingsStore(context))
         state.load()
@@ -405,7 +423,7 @@ class AppSettingsStoreTest {
         }
         every { prefs.getStringSet(any(), any()) } answers {
             @Suppress("UNCHECKED_CAST")
-            (backing[firstArg()] as? Set<String>) ?: secondArg()
+            ((backing[firstArg()] as? Set<String>) ?: secondArg<Set<String>?>())?.toMutableSet()
         }
         return prefs
     }

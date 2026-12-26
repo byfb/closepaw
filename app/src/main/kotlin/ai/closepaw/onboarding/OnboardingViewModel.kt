@@ -99,7 +99,10 @@ class OnboardingViewModel(
 
             val result = openAiSignIn(
                 launchBrowser = { url -> _effects.trySend(OnboardingEffect.LaunchOAuth(url)) },
-                onCallbackReceived = { stepState = ApiKeyStepState.OAuthFinishing },
+                onCallbackReceived = {
+                    stepState = ApiKeyStepState.OAuthFinishing
+                    _effects.trySend(OnboardingEffect.BringMainActivityToFront)
+                },
             )
 
             when (result) {
@@ -122,7 +125,7 @@ class OnboardingViewModel(
                     store.saveOutcome(WizardStep.ApiKey, StepOutcome.Done)
                     outcomes = outcomes.copy(apiKey = StepOutcome.Done)
                     stepState = ApiKeyStepState.OAuthSuccess(tokens.email ?: "")
-                    Log.d(TAG, "OAuth success, email=${tokens.email}")
+                    Log.d(TAG, "OAuth success")
                     delay(AUTO_ADVANCE_DELAY_MS)
                     advanceToNextStep()
                 }

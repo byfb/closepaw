@@ -54,6 +54,8 @@ data class ModelEntry(
         val supportsVision: Boolean = true,
         val created: Long = 0L,
         val supportedReasoningEfforts: List<String>? = null,
+        /** Wire ID advertised for Fast by this ChatGPT model, or null if unavailable. */
+        val fastServiceTier: String? = null,
 ) {
     /** Effective API key env var (entry override or provider default). */
     val effectiveApiKeyEnv: String

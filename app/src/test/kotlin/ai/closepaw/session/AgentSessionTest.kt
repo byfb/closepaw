@@ -20,9 +20,11 @@ import ai.closepaw.tool.ToolRouter
 import ai.closepaw.trace.NoopTraceRecorder
 import com.openai.models.responses.FunctionTool
 import com.openai.models.responses.ResponseInputItem
+import io.mockk.coEvery
 import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.awaitClose
@@ -39,6 +41,48 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AgentSessionTest {
+
+        @Test
+        fun `a second voice command after the spoken result survives the previous checkpoint`() = runTest {
+                val session = buildSession(scope = this, captureDelayMs = 10, llmDelayMs = 0)
+                val saving = CompletableDeferred<Unit>()
+                val saved = CompletableDeferred<Unit>()
+                coEvery { session.getServices().recordingService.forceCheckpoint(any()) } coAnswers {
+                        saving.complete(Unit)
+                        saved.await()
+                        true
+                }
+                val events = mutableListOf<AgentEvent>()
+                val observer = backgroundScope.launch { session.events.collect { events.add(it) } }
+                session.submitLiveRequest("Open Settings") { true }
+                saving.await()
+                runCurrent()
+                assertThat(events.filterIsInstance<TaskCompleted>()).hasSize(1)
+                val followUp = launch { assertThat(session.submitLiveRequest("Read this screen") { true }).isTrue() }
+                val stale = launch { assertThat(session.submitLiveRequest("Old connection") { !saved.isCompleted }).isFalse() }
+                runCurrent()
+                saved.complete(Unit)
+                followUp.join()
+                stale.join()
+                advanceTimeBy(1_000)
+                session.submit(Op.Shutdown)
+                observer.cancel()
+                assertThat(events.filterIsInstance<TaskStarted>().map { it.input })
+                        .containsExactly("Open Settings", "Read this screen").inOrder()
+                assertThat(events.filterIsInstance<SupplementReceived>()).isEmpty()
+                assertThat(events.filterIsInstance<TaskCompleted>()).hasSize(2)
+        }
+
+        @Test
+        fun `an active voice task accepts a supplement but a stopped one rejects it`() = runTest {
+                val session = buildSession(scope = this, captureDelayMs = 1_000, llmDelayMs = 0)
+                assertThat(session.submitLiveRequest("Open Settings") { true }).isTrue()
+                assertThat(session.submitLiveRequest("Find the Wi-Fi page") { true }).isTrue()
+                assertThat(session.events.replayCache.filterIsInstance<SupplementReceived>().single().text)
+                        .isEqualTo("Find the Wi-Fi page")
+                session.submit(Op.Shutdown)
+                assertThat(session.submitLiveRequest("No longer current") { true }).isFalse()
+        }
 
         @Test
         fun `a fresh voice request can retire a finished chat but cannot interrupt a busy one`() = runTest {

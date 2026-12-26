@@ -21,7 +21,7 @@ class LiveCallClientTest {
     @Before fun setUp() { server = MockWebServer().apply { start() } }
     @After fun tearDown() { http.dispatcher.cancelAll(); server.shutdown() }
     private fun client(headers: suspend () -> CodexHeaders = { CodexHeaders("phone-token", "phone-account", null) }) =
-        LiveCallClient(ai.closepaw.ui.resourceLabels(), http, headers, server.url("/backend-api/codex/realtime/calls?intent=quicksilver&architecture=avas").toString())
+        LiveCallClient(ai.closepaw.ui.resourceLabels(), http, headers, server.url(LiveCallClient.ENDPOINT.removePrefix("https://chatgpt.com")).toString())
 
     @Test fun `call carries phone ChatGPT auth and client delegation configuration`() = runBlocking {
         server.enqueue(MockResponse().setBody("v=0\r\nanswer"))
@@ -30,10 +30,11 @@ class LiveCallClientTest {
         assertThat(request.getHeader("Authorization")).isEqualTo("Bearer phone-token")
         assertThat(request.getHeader("ChatGPT-Account-ID")).isEqualTo("phone-account")
         assertThat(request.getHeader("OpenAI-Alpha")).isEqualTo("quicksilver=v2")
-        assertThat(request.path).contains("intent=quicksilver&architecture=avas")
+        assertThat(request.path).isEqualTo("/backend-api/codex/realtime/calls?intent=quicksilver&architecture=avas")
         val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
         assertThat(body.string("sdp")).isEqualTo("v=0\r\noffer")
-        assertThat(body.obj("session")?.string("model")).isEqualTo("gpt-live-1-codex")
+        assertThat(body.obj("session")?.string("model")).isEqualTo("gpt-live-1.1-codex")
+        assertThat(body.obj("session")?.containsKey("service_tier")).isFalse()
         assertThat(body.obj("session")?.obj("audio")?.obj("output")?.string("voice")).isEqualTo("cove")
         assertThat(body.obj("session")?.obj("delegation")?.string("type")).isEqualTo("client")
         assertThat(body.toString()).doesNotContain("phone-token")

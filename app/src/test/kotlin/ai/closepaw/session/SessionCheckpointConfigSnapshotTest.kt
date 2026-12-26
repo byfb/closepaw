@@ -21,6 +21,15 @@ class SessionCheckpointConfigSnapshotTest {
     }
 
     @Test
+    fun `Codex sessions preserve Fast while older snapshots default to standard`() {
+        val config = SessionConfig(mainModel = "openai_codex:gpt-6.3-astra", fastMode = true)
+        assertThat(config.toConfigSnapshot().toSessionConfig().fastMode).isTrue()
+        val legacy = kotlinx.serialization.json.Json.decodeFromString<ai.closepaw.history.model.ConversationConfigSnapshot>(
+            """{"mainModel":"openai_codex:gpt-6.3-astra","perceptionMode":"hybrid","platformMode":"ACCESSIBILITY"}""")
+        assertThat(legacy.toSessionConfig().fastMode).isFalse()
+    }
+
+    @Test
     fun `config snapshot round trip preserves llm routing`() {
         val config =
             SessionConfig(

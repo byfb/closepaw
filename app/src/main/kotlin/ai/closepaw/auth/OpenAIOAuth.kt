@@ -2,8 +2,6 @@ package ai.closepaw.auth
 
 import android.util.Log
 import ai.closepaw.BuildConfig
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.URL
@@ -71,98 +69,114 @@ data class OAuthTokens(
  * Local HTTP server that listens on localhost:1455 for the OAuth callback.
  * Same approach as the official Codex CLI.
  */
-class OAuthCallbackServer(private val expectedState: String) {
+class OAuthCallbackServer(
+    private val expectedState: String,
+    private val port: Int = OAuthConfig.CALLBACK_PORT,
+    private val timeoutMs: Int = 10 * 60_000,
+) {
     private val TAG = "OAuthCallbackServer"
-    private var serverSocket: ServerSocket? = null
-    @Volatile private var result: CallbackResult? = null
+    @Volatile private var serverSocket: ServerSocket? = null
+    @Volatile private var activeClient: java.net.Socket? = null
+    internal val localPort get() = checkNotNull(serverSocket).localPort
 
     sealed interface CallbackResult {
         data class Success(val code: String) : CallbackResult
         data class Error(val message: String) : CallbackResult
     }
 
-    /** Start listening. Call from IO dispatcher. */
+    /** Listen only on this device. The registered redirect URI remains localhost. */
     fun start(): Boolean {
+        val socket = ServerSocket()
         return try {
-            serverSocket = ServerSocket(OAuthConfig.CALLBACK_PORT).apply {
-                soTimeout = 120_000 // 2 min timeout
-            }
-            Log.d(TAG, "Listening on localhost:${OAuthConfig.CALLBACK_PORT}")
+            socket.reuseAddress = true
+            socket.bind(java.net.InetSocketAddress("127.0.0.1", port))
+            serverSocket = socket
+            Log.d(TAG, "Listening on localhost:${socket.localPort}")
             true
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to bind port ${OAuthConfig.CALLBACK_PORT}", e)
+        } catch (e: java.io.IOException) {
+            socket.close()
+            Log.e(TAG, "Failed to bind port $port", e)
             false
         }
     }
 
-    /** Block until callback arrives or timeout. Call from IO dispatcher. */
+    /** Browsers may preconnect, ask for an icon, or retry an older sign-in URL. None of
+     * those requests may consume the real callback or reset its overall deadline. */
     fun waitForCallback(): CallbackResult {
         val socket = serverSocket ?: return CallbackResult.Error("Server not started")
-        return try {
-            val client = socket.accept()
-            client.soTimeout = 5_000
-            val reader = BufferedReader(InputStreamReader(client.getInputStream()))
-            val requestLine = reader.readLine() ?: ""
-            if (BuildConfig.DEBUG) Log.d(TAG, "Callback received (${requestLine.length} chars)")
-
-            // Parse GET /auth/callback?code=xxx&state=yyy HTTP/1.1
-            val path = requestLine.split(" ").getOrNull(1) ?: ""
-            val queryStart = path.indexOf('?')
-            val params = if (queryStart >= 0) {
-                path.substring(queryStart + 1).split("&").associate {
-                    val (k, v) = it.split("=", limit = 2)
-                    java.net.URLDecoder.decode(k, "UTF-8") to java.net.URLDecoder.decode(v, "UTF-8")
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
+        fun remaining() = ((deadline - System.nanoTime()) / 1_000_000L).toInt()
+        val timedOut = CallbackResult.Error("Sign-in timed out. Please try again.")
+        try {
+            while (!socket.isClosed) {
+                val left = remaining()
+                if (left <= 0) return timedOut
+                socket.soTimeout = left
+                val client = socket.accept()
+                activeClient = client
+                try {
+                    client.use {
+                        if (socket.isClosed) return CallbackResult.Error("Sign-in was cancelled.")
+                        client.soTimeout = remaining().coerceIn(1, 5_000)
+                        val line = client.getInputStream().bufferedReader().readLine() ?: return@use
+                        val result = parseCallback(line)
+                        val (status, html) = when (result) {
+                            is CallbackResult.Success -> "200 OK" to successHtml()
+                            is CallbackResult.Error -> "400 Bad Request" to errorHtml("Sign-in was cancelled or denied.")
+                            null -> "400 Bad Request" to errorHtml("Use the latest sign-in page opened by ClosePaw.")
+                        }
+                        val response = "HTTP/1.1 $status\r\n" +
+                            "Content-Type: text/html; charset=utf-8\r\n" +
+                            "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\n" +
+                            "Connection: close\r\n\r\n$html"
+                        // A browser that closes the tab early must not lose a valid callback.
+                        try { client.getOutputStream().write(response.toByteArray()) }
+                        catch (_: java.io.IOException) { /* browser disconnected */ }
+                        if (result != null) return result
+                    }
+                } catch (_: java.io.IOException) {
+                    // An idle or disconnected peer is not the overall sign-in timeout.
+                } finally {
+                    activeClient = null
                 }
-            } else emptyMap()
-
-            val code = params["code"]
-            val state = params["state"]
-            val error = params["error"]
-
-            // Send response HTML
-            val (statusCode, html) = when {
-                error != null -> 400 to errorHtml("Sign-in was cancelled or denied.")
-                code == null -> 400 to errorHtml("Missing authorization code.")
-                state != expectedState -> 400 to errorHtml("State mismatch — possible CSRF attack.")
-                else -> 200 to successHtml()
             }
-
-            val response = "HTTP/1.1 $statusCode OK\r\n" +
-                "Content-Type: text/html; charset=utf-8\r\n" +
-                "Connection: close\r\n" +
-                "\r\n" +
-                html
-            client.getOutputStream().write(response.toByteArray())
-            client.close()
-
-            when {
-                error != null -> CallbackResult.Error("Sign-in was cancelled.")
-                code == null -> CallbackResult.Error("No authorization code received.")
-                state != expectedState -> CallbackResult.Error("Security check failed. Please try again.")
-                else -> CallbackResult.Success(code)
-            }
-        } catch (e: java.net.SocketTimeoutException) {
-            CallbackResult.Error("Sign-in timed out. Please try again.")
-        } catch (e: Exception) {
-            Log.e(TAG, "Error waiting for callback", e)
-            CallbackResult.Error("Failed to receive sign-in callback: ${e.message}")
+        } catch (_: java.net.SocketTimeoutException) {
+            return timedOut
+        } catch (_: java.io.IOException) {
+            if (!socket.isClosed) return CallbackResult.Error("Could not receive sign-in. Please try again.")
         }
+        return CallbackResult.Error("Sign-in was cancelled.")
+    }
+
+    private fun parseCallback(line: String): CallbackResult? {
+        if (!line.startsWith("GET /auth/callback?")) return null
+        val params = try {
+            line.substringAfter('?').substringBefore(' ').split('&').associate { field ->
+                java.net.URLDecoder.decode(field.substringBefore('='), "UTF-8") to
+                    java.net.URLDecoder.decode(field.substringAfter('=', ""), "UTF-8")
+            }
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        if (params["state"] != expectedState) return null
+        if ("error" in params) return CallbackResult.Error("Sign-in was cancelled.")
+        return params["code"]?.takeIf { it.isNotBlank() }?.let { CallbackResult.Success(it) }
     }
 
     fun stop() {
-        try { serverSocket?.close() } catch (_: Exception) {}
+        try { serverSocket?.close() } catch (_: java.io.IOException) {}
+        try { activeClient?.close() } catch (_: java.io.IOException) {}
         serverSocket = null
     }
 
     private fun successHtml() = """
         <!DOCTYPE html><html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta http-equiv="refresh" content="0;url=closepaw://oauth-complete">
-        <title>Sign-in Complete</title>
+        <title>Return to ClosePaw</title>
         <style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#f9f9f9}
         .card{text-align:center;padding:2rem;max-width:400px}h1{color:#10a37f;font-size:1.5rem}p{color:#666}a{color:#10a37f}</style>
-        <script>setTimeout(function(){window.location.href='closepaw://oauth-complete'},50);</script>
-        </head><body><div class="card"><h1>Sign-in complete</h1><p>Returning to ClosePaw… <a href="closepaw://oauth-complete">tap here</a> if it doesn't switch automatically.</p></div></body></html>
+        <script>history.replaceState(null, '', '/auth/complete');</script>
+        </head><body><div class="card"><h1>Finishing sign-in</h1><p><a href="closepaw://oauth-complete">Return to ClosePaw</a> or switch back to the app.</p></div></body></html>
     """.trimIndent()
 
     private fun errorHtml(message: String) = """
