@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonObject
 internal class LiveResponseWatchdog(private val timeoutMs: Long = 30_000) {
     private var awaitingSince: Long? = null
     private var microphoneActive = false
+    private var captureExpectedSince: Long? = null
 
     fun microphone(active: Boolean, nowMs: Long) {
         microphoneActive = active
@@ -24,8 +25,14 @@ internal class LiveResponseWatchdog(private val timeoutMs: Long = 30_000) {
     }
 
     fun playback() { awaitingSince = null }
-    fun reset() { awaitingSince = null; microphoneActive = false }
+    fun reset() { awaitingSince = null; microphoneActive = false; captureExpectedSince = null }
     fun expired(nowMs: Long): Boolean = !microphoneActive && awaitingSince?.let { nowMs - it >= timeoutMs } == true
+
+    /** Silence still delivers PCM. Losing callbacks altogether can leave a connected call deaf. */
+    fun captureStalled(nowMs: Long, lastFrameMs: Long): Boolean {
+        val started = captureExpectedSince ?: nowMs.also { captureExpectedSince = it }
+        return nowMs - maxOf(started, lastFrameMs) >= 8_000L
+    }
 }
 
 /** A conservative energy gate, not transcription. Audio bytes are never retained. */
@@ -34,7 +41,13 @@ internal class MicrophoneActivity {
     private var lastSound = 0L
     private var active = false
 
-    fun accept(pcm16: ByteArray, nowMs: Long): Boolean? {
+    fun accept(pcm16: ByteArray, nowMs: Long, possibleEcho: Boolean = false): Boolean? {
+        if (possibleEcho) {
+            soundSince = null
+            if (!active) return null
+            active = false
+            return false
+        }
         var energy = 0.0
         var count = 0
         var i = 0
@@ -47,7 +60,7 @@ internal class MicrophoneActivity {
             if (soundSince == null) soundSince = nowMs
             lastSound = nowMs
         } else if (nowMs - lastSound > 800) soundSince = null
-        val next = soundSince?.let { nowMs - it >= 300 } == true
+        val next = soundSince?.let { lastSound - it >= 300 } == true
         if (next == active) return null
         active = next
         return next

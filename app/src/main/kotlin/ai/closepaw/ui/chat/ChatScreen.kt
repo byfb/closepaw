@@ -74,6 +74,7 @@ import ai.closepaw.ui.chat.model.ContentBlock
 import ai.closepaw.ui.navigation.NavigationDrawerContent
 import ai.closepaw.ui.onboarding.PermissionRepairCard
 import ai.closepaw.ui.overlay.model.CapsuleContext
+import ai.closepaw.ui.overlay.compose.keepScreenOnWhileActive
 import ai.closepaw.ui.settings.AlertTone
 import ai.closepaw.ui.settings.SettingsAlertCard
 import ai.closepaw.ui.theme.ClosePawMotion
@@ -167,7 +168,7 @@ fun ChatScreen(
     
     ModalNavigationDrawer(
         drawerState = drawerState,
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().keepScreenOnWhileActive(capsuleMode, liveVoiceRunning),
         drawerContent = {
             NavigationDrawerContent(
                 sessions = sessions,

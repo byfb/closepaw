@@ -72,6 +72,7 @@ data class ConversationConfigSnapshot(
     val excludedTools: List<String> = emptyList(),
     val reasoningEffort: String? = null,
     val customInstructions: String = "",
+    val fastMode: Boolean = false,
 )
 
 @Serializable

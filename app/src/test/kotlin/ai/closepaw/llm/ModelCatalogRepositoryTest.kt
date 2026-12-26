@@ -205,7 +205,7 @@ class ModelCatalogRepositoryTest {
         val base = ModelDiscovery.CODEX_BASE_URL
         val account = "test-account"
         val cache = ModelDiscoveryCache(realContextForCache())
-        val oldKey = "${ModelDiscoveryCache.cacheKey(provider, base)}#0.159.0#$account"
+        val oldKey = "${ModelDiscoveryCache.cacheKey(provider, base)}#0.172.0#$account"
         cache.write(oldKey, 100L, ModelDiscovery.parse(provider, base, """{"models":[{"slug":"gpt-6-luna"}]}"""))
 
         val repo = ModelCatalogRepository(
@@ -215,6 +215,7 @@ class ModelCatalogRepositoryTest {
             codexHeaderSupplier = { CodexHeaders("token", account, null) },
             discoverCodexFn = {
                 ModelDiscovery.parse(provider, base, """{"models":[
+                    {"slug":"gpt-6.3-astra","service_tiers":[{"id":"priority","name":"Fast"}]},
                     {"slug":"gpt-6.2-sol"},{"slug":"gpt-6.2-astra"},{"slug":"gpt-6-luna"}
                 ]}""")
             },
@@ -222,7 +223,8 @@ class ModelCatalogRepositoryTest {
         repo.refreshCodex(force = false)
 
         assertThat(repo.catalog.value.modelsFor(provider).map { it.modelId })
-            .containsExactly("gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-luna")
+            .containsExactly("gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-luna")
+        assertThat(repo.catalog.value.resolve("openai_codex:gpt-6.3-astra").fastServiceTier).isEqualTo("priority")
     }
 
     @Test

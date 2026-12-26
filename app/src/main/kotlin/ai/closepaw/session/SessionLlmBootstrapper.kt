@@ -50,6 +50,7 @@ internal object SessionLlmBootstrapper {
                         catalog = modelCatalog,
                         authStore = authStore,
                         reasoningEffort = config.reasoningEffort,
+                        fastModeModel = config.mainModel.takeIf { config.fastMode },
                         baseUrlOverrides = baseUrlOverrides
                 )
 

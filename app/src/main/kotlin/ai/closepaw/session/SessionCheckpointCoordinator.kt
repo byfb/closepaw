@@ -87,6 +87,7 @@ internal class SessionCheckpointCoordinator(
 internal fun SessionConfig.toConfigSnapshot() = ConversationConfigSnapshot(
     mainModel = mainModel,
     reasoningEffort = reasoningEffort,
+    fastMode = fastMode,
     customInstructions = customInstructions.take(ai.closepaw.protocol.CustomInstructions.MAX_LENGTH),
     perceptionMode = perceptionConfig.toModeString(),
     platformMode = platformMode.name,
@@ -112,6 +113,7 @@ internal fun ConversationConfigSnapshot.toSessionConfig(): SessionConfig = Sessi
     mainModel = ModelCatalog.migrateRetiredModel(mainModel),
     customInstructions = customInstructions.take(ai.closepaw.protocol.CustomInstructions.MAX_LENGTH),
     reasoningEffort = reasoningEffort.takeIf { ModelCatalog.migrateRetiredModel(mainModel) == mainModel },
+    fastMode = fastMode && ModelCatalog.isCodexSelection(mainModel),
     perceptionConfig = PerceptionConfig.fromMode(perceptionMode),
     platformMode = try { PlatformMode.valueOf(platformMode) } catch (_: Exception) {
         Log.w(SNAPSHOT_TAG, "Unknown PlatformMode in snapshot: $platformMode"); PlatformMode.ACCESSIBILITY

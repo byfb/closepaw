@@ -11,6 +11,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
@@ -110,6 +111,31 @@ class LLMClientFactoryTest {
         val openai = factory.create("gpt-5.2-chat")
         val other = factory.create("glm-4.7")
         assertNotSame(openai, other)
+    }
+
+    @Test
+    fun `Codex Fast requires an opt-in for the exact supported model and preserves reasoning`() {
+        val entries = ModelDiscovery.parse(LLMProvider.OPENAI_CODEX, ModelDiscovery.CODEX_BASE_URL,
+            """{"models":[
+                {"slug":"gpt-6.3-astra","service_tiers":[{"id":"priority","name":"Fast"}]},
+                {"slug":"standard-only"}
+            ]}""").map { it.entry }
+        val models = ModelCatalog.fromJson("""{"seed":{"display_name":"Seed","model_id":"seed",
+            "provider":"OPENAI_API","api":"response"}}""").withExtraEntries(entries)
+        val astra = entries.first().name
+        fun request(selection: String, fast: Boolean): JSONObject {
+            val factory = LLMClientFactory(models, realStore(), reasoningEffort = "high",
+                fastModeModel = selection.takeIf { fast })
+            val client = factory.create(selection) as CodexResponseClient
+            return JSONObject(client.buildRequestBody("s", emptyList(), emptyList(), models.resolve(selection).modelId))
+        }
+        val body = request(astra, true)
+        assertEquals("gpt-6.3-astra", body.getString("model"))
+        assertEquals("priority", body.getString("service_tier"))
+        assertEquals("high", body.getJSONObject("reasoning").getString("effort"))
+        assertTrue(!request(astra, false).has("service_tier"))
+        assertTrue(!request(entries.last().name, true).has("service_tier"))
+        assertTrue(!request("openai_codex:retired", true).has("service_tier"))
     }
 
     @Test

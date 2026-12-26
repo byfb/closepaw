@@ -9,6 +9,13 @@ package ai.closepaw.ui.overlay.model
  */
 sealed interface CapsuleMode {
 
+    val hasActiveTask: Boolean
+        get() = when (this) {
+            is Running, is TakeoverPending, is Takeover,
+            is WaitingForInput, is WaitingForAction, is WaitingForApproval -> true
+            is Done, is Error, Hidden -> false
+        }
+
     /** Agent is actively executing. Shows thought + controls. */
     data class Running(val thought: String) : CapsuleMode
 

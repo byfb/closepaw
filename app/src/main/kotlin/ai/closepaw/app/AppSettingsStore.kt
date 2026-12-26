@@ -40,6 +40,7 @@ data class AppSettings(
         val coreInstructions: String = "",
         val liveVoice: ai.closepaw.voice.LiveVoicePreferences = ai.closepaw.voice.LiveVoicePreferences(),
         val chatHistoryEnabled: Boolean = AppSettingsStore.DEFAULT_CHAT_HISTORY_ENABLED,
+        val fastModeModels: Set<String> = emptySet(),
 )
 
 class AppSettingsStore(private val context: Context) {
@@ -48,6 +49,7 @@ class AppSettingsStore(private val context: Context) {
 
         private const val KEY_MODEL = "model"
         private const val KEY_REASONING_EFFORT_PREFIX = "reasoning_effort:"
+        private const val KEY_FAST_MODE_MODELS = "fast_mode_models"
         private const val KEY_DEBUG_MODE = "debug_mode"
         private const val KEY_SCREENSHOT_INPUT = "screenshot_input"
         private const val KEY_PERCEPTION_MODE = "perception_mode"
@@ -169,6 +171,7 @@ class AppSettingsStore(private val context: Context) {
                 otherBaseUrl = otherBaseUrl,
                 otherModelId = otherModelId,
                 approvalMode = approvalMode,
+                fastModeModels = prefs.getStringSet(KEY_FAST_MODE_MODELS, emptySet()).orEmpty().toSet(),
                 reasoningEfforts = prefs.all.mapNotNull { (key, value) ->
                     if (key.startsWith(KEY_REASONING_EFFORT_PREFIX) && value is String && ModelReasoning.isValid(value)) {
                         key.removePrefix(KEY_REASONING_EFFORT_PREFIX) to value
@@ -247,6 +250,10 @@ class AppSettingsStore(private val context: Context) {
 
     fun saveModel(value: String) {
         prefs().edit().putString(KEY_MODEL, value).apply()
+    }
+
+    fun saveFastModeModels(models: Set<String>) {
+        prefs().edit { putStringSet(KEY_FAST_MODE_MODELS, models) }
     }
 
     fun saveReasoningEffort(model: String, value: String?) {

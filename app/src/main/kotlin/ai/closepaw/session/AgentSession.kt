@@ -306,6 +306,18 @@ private constructor(
         }
     }
 
+    // TaskCompleted can already be spoken while the old runner is flushing its checkpoint.
+    // Decide whether to start or supplement under the same lock as that transition.
+    internal suspend fun submitLiveRequest(text: String, stillCurrent: () -> Boolean): Boolean = lifecycleMutex.withLock {
+        if (!stillCurrent() || services.userResponseChannel.hasPending) return@withLock false
+        when (_state.value) {
+            SessionState.Running -> handleSupplement(text)
+            SessionState.Created, SessionState.Idle -> handleUserInput(Op.UserInput(text, fromLiveVoice = true))
+            SessionState.Paused, SessionState.TakeoverPending, SessionState.Shutdown -> return@withLock false
+        }
+        true
+    }
+
     internal fun emitStatus(status: String) {
         scope.launch {
             emit(

@@ -31,6 +31,7 @@ class OpenAIResponseClient(
     apiKey: String,
     baseUrl: String? = null,
     private val reasoningEffort: String? = null,
+    private val logContent: Boolean = true,
 ) : LLMClient() {
 
     companion object {
@@ -88,7 +89,7 @@ class OpenAIResponseClient(
         model: String
     ): Flow<LLMStreamEvent> = callbackFlow {
         Log.d(TAG, "Starting native streaming chat with ${inputItems.size} input items")
-        LlmLogger.logInput(TAG, systemPrompt, inputItems, tools)
+        if (logContent) LlmLogger.logInput(TAG, systemPrompt, inputItems, tools)
 
         val activeStream = AtomicReference<AutoCloseable?>(null)
 
@@ -100,7 +101,7 @@ class OpenAIResponseClient(
                 ) { attempt, emitter ->
                     var sawCompleted = false
                     var responseId: String? = null
-                    val verbose = LlmLogger.isVerboseEnabled
+                    val verbose = logContent && LlmLogger.isVerboseEnabled
                     val textAccumulator = if (verbose) StringBuilder() else null
                     val toolCalls = if (verbose) mutableListOf<LLMToolCall>() else null
 
@@ -197,7 +198,7 @@ class OpenAIResponseClient(
         maxOutputTokens: Long?,
     ): ResponsesResult {
         Log.d(TAG, "Calling Responses API with ${inputItems.size} input items, ${tools.size} tools")
-        LlmLogger.logInput(TAG, systemPrompt, inputItems, tools)
+        if (logContent) LlmLogger.logInput(TAG, systemPrompt, inputItems, tools)
 
         try {
             val params = buildResponseParams(systemPrompt, inputItems, tools, model, maxOutputTokens)
@@ -238,8 +239,8 @@ class OpenAIResponseClient(
                 responseId = response.id()
             )
 
-            Log.d(TAG, "Responses API result: ${result.textContent?.take(200)}..., ${result.toolCalls.size} tool calls")
-            LlmLogger.logOutput(TAG, result)
+            if (logContent) Log.d(TAG, "Responses API result: ${result.textContent?.take(200)}..., ${result.toolCalls.size} tool calls")
+            if (logContent) LlmLogger.logOutput(TAG, result)
             return result
 
         } catch (e: Exception) {

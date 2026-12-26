@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="interview_start">讓 AI 幫我寫指示</string>
+    <string name="interview_summary">回答 3 個問題，再檢查草稿。</string>
+    <string name="interview_title">AI 訪談</string>
+    <string name="interview_count">第 %1$d 題，共 %2$d 題</string>
+    <string name="interview_tone">你希望我怎樣跟你說話？</string>
+    <string name="interview_tone_brief">先講結論，盡量簡短。</string>
+    <string name="interview_tone_detail">用輕鬆的語氣，一步步解釋。</string>
+    <string name="interview_task">你常需要我幫你處理哪些手機任務？</string>
+    <string name="interview_task_schedule">查看行程，提醒我時間衝突。</string>
+    <string name="interview_task_reply">整理訊息並草擬回覆。</string>
+    <string name="interview_approval">哪些操作要先問過你？</string>
+    <string name="interview_approval_send">傳送訊息或付款前，先問我。</string>
+    <string name="interview_approval_change">做任何更改前，先讓我確認。</string>
+    <string name="interview_answer">你的回答</string>
+    <string name="interview_privacy">只會將本次問答傳給 %1$s。請勿輸入密碼或驗證碼。</string>
+    <string name="interview_local">正在使用本機內建問題。</string>
+    <string name="interview_unavailable">AI 暫時無法使用，接下來會使用本機內建問題。</string>
+    <string name="interview_draft">產生草稿</string>
+    <string name="interview_waiting">正在準備下一題…</string>
+    <string name="interview_drafting">正在草擬指示…</string>
+    <string name="interview_review">請先檢查草稿，再儲存。</string>
+    <string name="interview_review_local">已在本機根據你的回答填入草稿。</string>
+    <string name="interview_undo">復原草稿</string>
+    <string name="interview_limit">請縮短至 %1$d 個字元再儲存。</string>
+    <string name="interview_local_tasks">常見任務：%1$s\n需先確認：%2$s</string>
+</resources>

@@ -31,6 +31,7 @@ class ChatCompletionClient(
     apiKey: String,
     baseUrl: String? = null,
     private val reasoningEffort: String? = null,
+    private val logContent: Boolean = true,
 ) : LLMClient() {
 
     companion object {
@@ -75,7 +76,7 @@ class ChatCompletionClient(
         maxOutputTokens: Long?,
     ): ResponsesResult {
         Log.d(TAG, "Calling Chat Completions API with ${inputItems.size} input items, ${tools.size} tools")
-        LlmLogger.logInput(TAG, systemPrompt, inputItems, tools)
+        if (logContent) LlmLogger.logInput(TAG, systemPrompt, inputItems, tools)
 
         try {
             val params = buildParams(systemPrompt, inputItems, tools, model, maxOutputTokens)
@@ -102,8 +103,8 @@ class ChatCompletionClient(
                 toolCalls = toolCalls,
                 responseId = response.id()
             )
-            Log.d(TAG, "Chat API result: ${result.textContent?.take(200)}, ${result.toolCalls.size} tool calls")
-            LlmLogger.logOutput(TAG, result)
+            if (logContent) Log.d(TAG, "Chat API result: ${result.textContent?.take(200)}, ${result.toolCalls.size} tool calls")
+            if (logContent) LlmLogger.logOutput(TAG, result)
             return result
         } catch (e: Exception) {
             throw OpenAIErrorClassifier.classify(e)
@@ -119,7 +120,7 @@ class ChatCompletionClient(
         model: String
     ): Flow<LLMStreamEvent> = callbackFlow {
         Log.d(TAG, "Starting streaming Chat Completions with ${inputItems.size} input items")
-        LlmLogger.logInput(TAG, systemPrompt, inputItems, tools)
+        if (logContent) LlmLogger.logInput(TAG, systemPrompt, inputItems, tools)
 
         val activeStream = AtomicReference<AutoCloseable?>(null)
 
@@ -129,7 +130,7 @@ class ChatCompletionClient(
                     tag = TAG,
                     emitToFlow = { event -> trySend(event) }
                 ) { attempt, emitter ->
-                val verbose = LlmLogger.isVerboseEnabled
+                val verbose = logContent && LlmLogger.isVerboseEnabled
                 val textAccumulator = if (verbose) StringBuilder() else null
                 // Map: tool call index → (callId, name, argsBuilder)
                 val toolCallBuilders = mutableMapOf<Long, Triple<String, String, StringBuilder>>()

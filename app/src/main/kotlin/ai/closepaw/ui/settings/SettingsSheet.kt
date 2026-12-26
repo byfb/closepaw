@@ -25,6 +25,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import ai.closepaw.app.MemoryEditGate
+import ai.closepaw.app.AuthStoreHolder
+import ai.closepaw.llm.InstructionInterview
 import ai.closepaw.llm.AuthMode
 import ai.closepaw.llm.LLMProvider
 import ai.closepaw.llm.ModelCatalog
@@ -103,6 +105,9 @@ fun SettingsSheet(
     onCoreInstructionsChange: (String) -> Unit = {},
     chatHistoryEnabled: Boolean = true,
     onChatHistoryEnabledChange: (Boolean) -> Unit = {},
+    fastModeModels: Set<String> = emptySet(),
+    onFastModeChange: (Boolean) -> Unit = {},
+    openaiBaseUrl: String = "",
 ) {
     var settingsPage by rememberSaveable(initialPage) { mutableStateOf(initialPage) }
     var workerSettings by rememberSaveable { mutableStateOf(false) }
@@ -178,6 +183,8 @@ fun SettingsSheet(
                         onModelChange = onModelChange,
                         reasoningEffort = reasoningEffort,
                         onReasoningEffortChange = onReasoningEffortChange,
+                        fastMode = selectedModel in fastModeModels,
+                        onFastModeChange = onFastModeChange,
                         modelCatalog = modelCatalog,
                         selectedLocalModel = selectedLocalModel,
                         onLocalModelChange = onLocalModelChange,
@@ -203,6 +210,7 @@ fun SettingsSheet(
                         onPreferencesChange = onLiveVoiceChange,
                         selectedModel = selectedModel,
                         reasoningEfforts = reasoningEfforts,
+                        fastModeModels = fastModeModels,
                         catalog = modelCatalog,
                         signedIn = openAiAuthUiState is OpenAiAuthUiState.SignedIn,
                         accessibilityEnabled = isAccessibilityEnabled,
@@ -215,6 +223,14 @@ fun SettingsSheet(
                         onBack = { settingsPage = SettingsPage.HOME }, onClose = onDismiss,
                     )
                     SettingsPage.CUSTOM_INSTRUCTIONS -> CustomInstructionsSettingsPage(
+                        interviewer = modelCatalog.resolveOrNull(selectedModel)
+                            ?.takeIf { llmBackend == LLMBackendType.OPENAI && it.provider != LLMProvider.LOCAL_LFM }
+                            ?.let { model ->
+                                InstructionInterview.forModel(
+                                    modelCatalog, model, AuthStoreHolder.get(LocalContext.current),
+                                    openaiBaseUrl, model.name in fastModeModels,
+                                )
+                            },
                         liveInstructions = liveVoice.customInstructions,
                         coreInstructions = coreInstructions,
                         onSave = { live, core ->

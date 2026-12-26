@@ -48,6 +48,9 @@ class AppSettingsState(
     var reasoningEfforts by mutableStateOf<Map<String, String>>(emptyMap())
         private set
     val reasoningEffort: String? get() = reasoningEfforts[selectedModel]
+    var fastModeModels by mutableStateOf<Set<String>>(emptySet())
+        private set
+    val fastMode: Boolean get() = selectedModel in fastModeModels
     var liveVoice by mutableStateOf(ai.closepaw.voice.LiveVoicePreferences())
         private set
     var coreInstructions by mutableStateOf("")
@@ -87,6 +90,7 @@ class AppSettingsState(
         val settings = store.load()
         selectedModel = settings.selectedModel
         reasoningEfforts = settings.reasoningEfforts
+        fastModeModels = settings.fastModeModels
         liveVoice = settings.liveVoice
         coreInstructions = settings.coreInstructions
         debugMode = settings.debugMode
@@ -122,6 +126,11 @@ class AppSettingsState(
         store.saveReasoningEffort(selectedModel, value)
         reasoningEfforts = if (value == null) reasoningEfforts - selectedModel
             else reasoningEfforts + (selectedModel to value)
+    }
+
+    fun updateFastMode(enabled: Boolean) {
+        fastModeModels = if (enabled) fastModeModels + selectedModel else fastModeModels - selectedModel
+        store.saveFastModeModels(fastModeModels)
     }
 
     fun updateLiveVoice(value: ai.closepaw.voice.LiveVoicePreferences) {

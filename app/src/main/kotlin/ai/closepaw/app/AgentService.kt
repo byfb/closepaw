@@ -151,6 +151,7 @@ class AgentService : AccessibilityService() {
             val config = SessionConfig(
                 mainModel = model,
                 reasoningEffort = settings.reasoningEfforts[model],
+                fastMode = model in settings.fastModeModels,
                 customInstructions = settings.coreInstructions,
                 approvalMode = settings.approvalMode,
                 debugMode = settings.debugMode,
@@ -469,6 +470,7 @@ class AgentService : AccessibilityService() {
                                 customInstructions = settings.coreInstructions,
                                 mainModel = settings.selectedModel,
                                 reasoningEffort = settings.reasoningEfforts[settings.selectedModel],
+                                fastMode = settings.selectedModel in settings.fastModeModels,
                                 debugMode = true,
                                 traceEnabled = settings.traceEnabled,
                                 platformMode = platformMode

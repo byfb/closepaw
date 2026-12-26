@@ -34,6 +34,7 @@ internal class WebRtcLiveTransport(
 ) {
     private val strings get() = ai.closepaw.ui.theme.appResources(context)
     private var factory: PeerConnectionFactory? = null
+    private var audioDevice: JavaAudioDeviceModule? = null
     private var peer: PeerConnection? = null
     private var source: AudioSource? = null
     private var track: AudioTrack? = null
@@ -45,6 +46,8 @@ internal class WebRtcLiveTransport(
     @Volatile private var closed = false
     private val playback = PlaybackActivity()
     private val microphoneActivity = MicrophoneActivity()
+    @Volatile var lastMicrophoneFrameMs = 0L
+        private set
     private val recovery = LiveConnectionRecovery(scope, onFailure = { message ->
         if (!closed) {
             channelReady.completeExceptionally(LiveVoiceException(message))
@@ -62,8 +65,12 @@ internal class WebRtcLiveTransport(
                 .setUseHardwareAcousticEchoCanceler(true)
                 .setUseHardwareNoiseSuppressor(true)
                 .setSamplesReadyCallback { samples ->
-                    if (!closed && captureMicrophone && samples.audioFormat == android.media.AudioFormat.ENCODING_PCM_16BIT) {
-                        microphoneActivity.accept(samples.data, android.os.SystemClock.elapsedRealtime())?.let(onMicrophoneActivity)
+                    if (!closed && captureMicrophone) {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        lastMicrophoneFrameMs = now
+                        if (samples.audioFormat == android.media.AudioFormat.ENCODING_PCM_16BIT) {
+                            microphoneActivity.accept(samples.data, now, playback.possibleEcho(now))?.let(onMicrophoneActivity)
+                        }
                     }
                 }
                 .setPlaybackSamplesReadyCallback { samples ->
@@ -84,9 +91,8 @@ internal class WebRtcLiveTransport(
                     // Preview uses the SDK's synthetic silence path and never opens AudioRecord.
                     setAudioRecordEnabled(captureMicrophone)
                 }
-            factory = try {
-                PeerConnectionFactory.builder().setAudioDeviceModule(audio).createPeerConnectionFactory()
-            } finally { audio.release() }
+            audioDevice = audio
+            factory = PeerConnectionFactory.builder().setAudioDeviceModule(audio).createPeerConnectionFactory()
             val observer = object : PeerConnection.Observer {
                 override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
                 override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
@@ -187,6 +193,14 @@ internal class WebRtcLiveTransport(
 
     fun mute(muted: Boolean) { if (!closed) track?.setEnabled(!muted) }
 
+    /** Zero the captured PCM before WebRTC sees it. Disabling the sending track
+     * during media playback can tear down AudioRecord and lose the next utterance. */
+    fun setInterrupted(interrupted: Boolean) {
+        if (closed) return
+        audioDevice?.setMicrophoneMute(interrupted)
+        peer?.setAudioPlayout(!interrupted)
+    }
+
     fun send(event: String): Boolean = !closed && channel?.let {
         it.state() == DataChannel.State.OPEN && it.bufferedAmount() < 256_000 &&
             it.send(DataChannel.Buffer(ByteBuffer.wrap(event.toByteArray(Charsets.UTF_8)), false))
@@ -204,6 +218,7 @@ internal class WebRtcLiveTransport(
         peer?.dispose(); peer = null
         track?.dispose(); track = null
         source?.dispose(); source = null
+        audioDevice?.release(); audioDevice = null
         factory?.dispose(); factory = null
     }
 

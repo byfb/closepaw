@@ -116,6 +116,23 @@ class ModelDiscoveryTest {
     }
 
     @Test
+    fun `Fast follows Codex tier ids and legacy metadata without selecting Ultrafast`() {
+        val body = """{"models":[
+            {"slug":"gpt-6.3-astra","service_tiers":[{"id":"priority","name":"Fast"}]},
+            {"slug":"new","service_tiers":[{"id":"ultrafast"},{"id":"fast"}]},
+            {"slug":"legacy","additional_speed_tiers":["fast"]},
+            {"slug":"disabled","service_tiers":[],"additional_speed_tiers":["fast"]},
+            {"slug":"ultrafast-only","service_tiers":[{"id":"ultrafast"}]},
+            {"slug":"unknown"}
+        ]}"""
+        val tiers = ModelDiscovery.parse(LLMProvider.OPENAI_CODEX, BASE, body).map { it.entry.fastServiceTier }
+        assertThat(tiers).containsExactly("priority", "fast", "priority", null, null, null).inOrder()
+        val other = ModelDiscovery.parse(LLMProvider.OTHER, BASE,
+            """{"data":[{"id":"other","service_tiers":[{"id":"priority"}]}]}""")
+        assertThat(other.single().entry.fastServiceTier).isNull()
+    }
+
+    @Test
     fun `Codex discovery sends OAuth account headers and client version`() = runTest {
         server.enqueue(MockResponse().setBody("""{"models":[{"slug":"gpt-codex-test","visibility":"list"}]}"""))
         val base = server.url("/backend-api/codex").toString().trimEnd('/')

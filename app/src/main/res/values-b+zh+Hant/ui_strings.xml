@@ -285,6 +285,8 @@
     <string name="ui_clearing_sessions">正在清除對話紀錄</string>
     <string name="ui_sessions_cleared">已清除對話紀錄</string>
     <string name="ui_reasoning_effort">推理強度</string>
+    <string name="ui_fast_mode">Fast</string>
+    <string name="ui_fast_mode_usage">加快回應速度，可能消耗更多額度。</string>
     <string name="ui_select_a_model">選擇模型</string>
     <string name="ui_model">模型</string>
     <string name="ui_personalization">個人化</string>
@@ -534,4 +536,5 @@
     <string name="ui_could_not_clear_retry_from_settings">無法清除%1$s。請在設定中重試。</string>
     <string name="ui_could_not_clear_because_storage_access_was_denied">未獲儲存空間權限，無法清除%1$s。</string>
     <string name="ui_live_idle_reminder">如果沒有其他事，我就先掛斷了。</string>
+    <string name="ui_live_capture_stalled">麥克風已停止傳送音訊。</string>
 </resources>

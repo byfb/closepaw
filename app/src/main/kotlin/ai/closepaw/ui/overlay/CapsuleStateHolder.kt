@@ -81,18 +81,7 @@ class CapsuleStateHolder(private val scope: CoroutineScope, private val label: (
 
     /** Whether there's an active task (derived from mode). */
     val hasActiveTask: Boolean
-        get() =
-            when (_mode.value) {
-                is CapsuleMode.Running,
-                is CapsuleMode.TakeoverPending,
-                is CapsuleMode.Takeover,
-                is CapsuleMode.WaitingForInput,
-                is CapsuleMode.WaitingForAction,
-                is CapsuleMode.WaitingForApproval -> true
-                is CapsuleMode.Done,
-                is CapsuleMode.Error,
-                is CapsuleMode.Hidden -> false
-            }
+        get() = _mode.value.hasActiveTask
 
     private var autoHideJob: Job? = null
 

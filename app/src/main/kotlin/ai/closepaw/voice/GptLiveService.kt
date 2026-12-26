@@ -67,7 +67,8 @@ class GptLiveService : Service() {
     private var observedSession: AgentSession? = null
     private val voiceQuestions = LiveVoiceQuestions(
         pendingPrompt = { observedSession?.getServices()?.userResponseChannel?.pendingPrompt },
-        speak = { connectionReady && !state.value.preview && sendContext(delegationId, it, spoken = true) },
+        speak = { connectionReady && !state.value.preview && !state.value.audioInterrupted &&
+            sendContext(delegationId, it, spoken = true) },
         submit = { prompt, answer -> observedSession?.submit(Op.UserResponse(prompt.callId, answer, spoken = true)) },
     )
     private var delegationId: String? = null
@@ -80,8 +81,10 @@ class GptLiveService : Service() {
     private var connectionFailure: CompletableDeferred<String>? = null
     private var responseWatchdog: LiveResponseWatchdog? = null
     private var idleTimeout: LiveIdleTimeout? = null
-    private val pendingUpdates = ArrayDeque<Pair<String, Boolean>>()
+    private data class PendingUpdate(val id: String?, val text: String, val spoken: Boolean)
+    private val pendingUpdates = ArrayDeque<PendingUpdate>()
     private var focus: AudioFocusRequest? = null
+    private var focusRecovery: Job? = null
     private var previousAudioMode: Int? = null
     private var previousAudioDevice: AudioDeviceInfo? = null
     private data class ConversationMemory(val epoch: Long, val brief: String, val turns: List<Pair<String, String>>)
@@ -313,9 +316,10 @@ class GptLiveService : Service() {
                                 if (run == generation && state.value.running) lost.complete(message)
                             } },
                             captureMicrophone = !preview,
-                            initialMuted = state.value.muted || state.value.audioInterrupted,
+                            // The user's mute and focus can change during the handshake.
+                            initialMuted = true,
                             onPlaybackChanged = { speaking -> scope.launch {
-                                if (run == generation && state.value.running) {
+                                if (run == generation && state.value.running && !state.value.audioInterrupted) {
                                     if (speaking) {
                                         watchdog.playback()
                                         voiceQuestions.heardSpeech()
@@ -325,12 +329,10 @@ class GptLiveService : Service() {
                                 }
                             } },
                             onMicrophoneActivity = { active -> scope.launch {
-                                if (run == generation && state.value.phase == LiveVoicePhase.Active && !preview) {
-                                    if (!active || !state.value.muted && !state.value.audioInterrupted && !state.value.speaking) {
-                                        val now = android.os.SystemClock.elapsedRealtime()
-                                        watchdog.microphone(active, now)
-                                        idle.microphone(active, now)
-                                    }
+                                if (run == generation && state.value.canReceiveSpeech) {
+                                    val now = android.os.SystemClock.elapsedRealtime()
+                                    watchdog.microphone(active, now)
+                                    idle.microphone(active, now)
                                 }
                             } },
                             onConnecting = { stage -> scope.launch {
@@ -349,14 +351,13 @@ class GptLiveService : Service() {
                             connectionReady = true
                             idle.start(android.os.SystemClock.elapsedRealtime())
                             mutableState.value = state.value.copy(phase = LiveVoicePhase.Active, connectionStage = null)
+                            if (state.value.audioInterrupted) connection.setInterrupted(true)
                             connection.mute(state.value.muted || state.value.audioInterrupted)
                             if (!preview) append(null, recallMemory(), false)
                             if (restoredContext != null) {
                                 append(null, restoredContext, false)
                             }
-                            val updates = pendingUpdates.toList()
-                            pendingUpdates.clear()
-                            updates.forEach { (text, spoken) -> append(null, text, spoken) }
+                            flushPendingUpdates()
                             val question = resumeQuestion
                             if (question != null) {
                                 question.announced = sendContext(null,
@@ -397,9 +398,17 @@ class GptLiveService : Service() {
                                     }
                                     LiveIdleTimeout.Action.NONE -> Unit
                                 }
-                                if (state.value.muted || state.value.audioInterrupted) watchdog.reset()
-                                else if (watchdog.expired(now))
-                                    lost.complete(strings.getString(R.string.ui_gpt_live_stopped_responding_to_speech))
+                                when {
+                                    !state.value.canReceiveSpeech -> watchdog.reset()
+                                    watchdog.captureStalled(now, connection.lastMicrophoneFrameMs) -> {
+                                        android.util.Log.w("GptLiveService", "Microphone callbacks stopped, reconnecting voice")
+                                        lost.complete(strings.getString(R.string.ui_live_capture_stalled))
+                                    }
+                                    watchdog.expired(now) -> {
+                                        android.util.Log.w("GptLiveService", "No response after speech, reconnecting voice")
+                                        lost.complete(strings.getString(R.string.ui_gpt_live_stopped_responding_to_speech))
+                                    }
+                                }
                             }
                             lost.await()
                         } catch (e: TimeoutCancellationException) {
@@ -662,22 +671,21 @@ class GptLiveService : Service() {
             val service = AgentService.instance ?: throw LiveVoiceException("Accessibility is disconnected.")
             val session = service.getOrCreateLiveSession(conversation.callId)
             contextEpoch?.let { epoch -> withContext(Dispatchers.IO) { contextStore.attachChat(epoch, session.sessionId.value) } }
-            if (origin != generation || !connectionReady || service.getActiveSession() !== session) return
+            fun stillCurrent() = origin == generation && connectionReady && service.getActiveSession() === session
+            if (!stillCurrent()) return
             if (observedSession !== session) observe(session)
-            val prompt = session.getServices().userResponseChannel.pendingPrompt
-            if (prompt?.type == AskUserType.VOICE_QUESTION) return
+            if (session.getServices().userResponseChannel.pendingPrompt?.type == AskUserType.VOICE_QUESTION) return
             delegationId = request.id
-            when {
-                prompt != null -> {
-                    append(request.id, "An existing task is waiting for its on-screen answer.", false)
-                    return
+            if (!session.submitLiveRequest(request.text, ::stillCurrent)) {
+                if (!stillCurrent()) return
+                val prompt = session.getServices().userResponseChannel.pendingPrompt
+                when {
+                    prompt?.type == AskUserType.VOICE_QUESTION -> voiceQuestions.announce()
+                    prompt != null -> append(request.id, "An existing task is waiting for its on-screen answer.", true)
+                    session.state.value == SessionState.Shutdown -> append(request.id, "The task ended. Ask the user to repeat their request.", true)
+                    else -> append(request.id, "The task is paused by the user. Report the paused state.", true)
                 }
-                session.state.value == SessionState.Running -> session.submit(Op.Supplement(request.text))
-                session.state.value == SessionState.Paused || session.state.value == SessionState.TakeoverPending -> {
-                    append(request.id, "The task is paused by the user. Report the paused state.", true)
-                    return
-                }
-                else -> session.submit(Op.UserInput(request.text, fromLiveVoice = true))
+                return
             }
             append(request.id.takeIf { origin == generation && connectionReady }, "The phone agent received the request. Wait for its result before claiming completion.", false)
         } catch (e: TimeoutCancellationException) {
@@ -728,9 +736,19 @@ class GptLiveService : Service() {
     private fun append(id: String?, text: String, spoken: Boolean) {
         // Only bounded text enters voice; no screen captures or full tool traces.
         val bounded = text.take(if (id == null && !spoken) MemoryStore.DEFAULT_MAX_FILE_BYTES * 3 + 1024 else 1800)
-        if (!connectionReady || !sendContext(id, bounded, spoken)) {
-            pendingUpdates.addLast(bounded to spoken)
+        if (!connectionReady || (spoken && state.value.audioInterrupted) || !sendContext(id, bounded, spoken)) {
+            pendingUpdates.addLast(PendingUpdate(id, bounded, spoken))
             while (pendingUpdates.size > 12) pendingUpdates.removeFirst()
+        }
+    }
+
+    private fun flushPendingUpdates() {
+        if (!connectionReady || state.value.audioInterrupted) return
+        val updates = pendingUpdates.toList()
+        pendingUpdates.clear()
+        for ((id, text, spoken) in updates) {
+            // A reconnect invalidates remote delegation IDs. A media pause keeps them.
+            append(id?.takeIf { it == delegationId }, text, spoken)
         }
     }
 
@@ -753,15 +771,13 @@ class GptLiveService : Service() {
                 scope.launch {
                     if (audioRun != audioGeneration || !state.value.running) return@launch
                     when (change) {
-                        AudioManager.AUDIOFOCUS_LOSS -> fail(strings.getString(R.string.ui_voice_ended_because_another_app_needs_audio_tap_to_reconnect))
-                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                            transport?.mute(true)
-                            responseWatchdog?.reset()
-                            mutableState.value = state.value.copy(audioInterrupted = true)
-                        }
+                        AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK ->
+                            interruptAudio(audioRun, permanent = change == AudioManager.AUDIOFOCUS_LOSS)
                         AudioManager.AUDIOFOCUS_GAIN -> {
-                            transport?.mute(state.value.muted)
-                            mutableState.value = state.value.copy(audioInterrupted = false)
+                            focusRecovery?.cancel()
+                            focusRecovery = null
+                            resumeAudio()
                         }
                     }
                 }
@@ -778,8 +794,55 @@ class GptLiveService : Service() {
         }
     }
 
+    private fun interruptAudio(audioRun: Int, permanent: Boolean) {
+        val delegated = state.value.canWaitForMedia(observedSession?.state?.value == SessionState.Running)
+        focusRecovery?.cancel()
+        focusRecovery = null
+        if (permanent && !delegated) return endForAudioLoss()
+        if (!delegated) transport?.mute(true)
+        transport?.setInterrupted(true)
+        responseWatchdog?.reset()
+        idleTimeout?.playback(false, android.os.SystemClock.elapsedRealtime())
+        mutableState.value = state.value.copy(audioInterrupted = true, speaking = false)
+        if (!delegated) return // Ordinary transient focus returns through AUDIOFOCUS_GAIN.
+
+        focusRecovery = scope.launch {
+            val finished = try {
+                audioManager.playbackChanges().awaitMediaEnd() && audioManager.canResumeLiveAudio()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: RuntimeException) {
+                false
+            }
+            if (audioRun != audioGeneration || !state.value.running || !state.value.audioInterrupted) return@launch
+            focusRecovery = null
+            if (!finished) {
+                if (permanent) endForAudioLoss()
+                return@launch
+            }
+            // Only request focus once, after the external player has stopped.
+            val granted = runCatching { focus?.let { audioManager.requestAudioFocus(it) } }
+                .getOrNull() == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+            if (granted) resumeAudio() else endForAudioLoss()
+        }
+    }
+
+    private fun resumeAudio() {
+        if (!state.value.audioInterrupted) return
+        mutableState.value = state.value.copy(audioInterrupted = false)
+        transport?.mute(state.value.muted || !connectionReady)
+        transport?.setInterrupted(false)
+        flushPendingUpdates()
+        voiceQuestions.announce()
+    }
+
+    private fun endForAudioLoss() =
+        fail(strings.getString(R.string.ui_voice_ended_because_another_app_needs_audio_tap_to_reconnect))
+
     private fun releaseAudio() {
         audioGeneration++
+        focusRecovery?.cancel()
+        focusRecovery = null
         recordingMonitor?.let { runCatching { audioManager.unregisterAudioRecordingCallback(it) } }
         recordingMonitor = null
         previousAudioMode?.let { mode ->

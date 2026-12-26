@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="interview_start">Let AI draft my instructions</string>
+    <string name="interview_summary">Answer 3 questions, then review the draft.</string>
+    <string name="interview_title">AI interview</string>
+    <string name="interview_count">Question %1$d of %2$d</string>
+    <string name="interview_tone">How would you like me to speak to you?</string>
+    <string name="interview_tone_brief">Lead with the answer and keep it short.</string>
+    <string name="interview_tone_detail">Talk me through it step by step.</string>
+    <string name="interview_task">What would you like help with on your phone?</string>
+    <string name="interview_task_schedule">Check my calendar and flag conflicts.</string>
+    <string name="interview_task_reply">Summarize messages and draft replies.</string>
+    <string name="interview_approval">When should I check with you first?</string>
+    <string name="interview_approval_send">Ask before sending a message or paying.</string>
+    <string name="interview_approval_change">Check before making any changes.</string>
+    <string name="interview_answer">Your answer</string>
+    <string name="interview_privacy">Only these answers and questions go to %1$s. Leave out passwords and codes.</string>
+    <string name="interview_local">Using built-in questions on this device.</string>
+    <string name="interview_unavailable">AI is unavailable. We’ll use built-in questions for the rest of this interview.</string>
+    <string name="interview_draft">Create draft</string>
+    <string name="interview_waiting">Preparing the next question…</string>
+    <string name="interview_drafting">Drafting instructions…</string>
+    <string name="interview_review">Review the draft before saving.</string>
+    <string name="interview_review_local">Drafted on this device from your answers.</string>
+    <string name="interview_undo">Undo draft</string>
+    <string name="interview_limit">Shorten the draft to fit the character limit of %1$d.</string>
+    <string name="interview_local_tasks">Typical tasks — %1$s\nCheck with me first — %2$s</string>
+</resources>

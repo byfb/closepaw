@@ -52,11 +52,12 @@ used after permission or sign-in changes, the service rechecks prerequisites and
 refreshes the widget; the next tap opens setup. The service does not launch an
 Activity from the background.
 
-The widget shows green **Enabled** while the call can receive speech, including
-while the agent works or replies. It shows **Disabled** while idle, connecting,
-muted, interrupted, previewing or disconnected. TalkBack announces the state and
-the available tap action. Tapping a muted call unmutes it. Chat history holds the
-task outcome even when the call ends.
+The widget shows **GPT-Live**, the current state and the action a tap will take.
+For example, **Ready** offers **Start voice**, **Microphone muted** offers
+**Unmute**, and **Disconnected** offers **Reconnect**. Incomplete setup identifies
+the missing sign-in, accessibility service or microphone permission. The entire
+widget remains a single button. TalkBack announces both the state and action.
+Only state labels appear on the home screen. Transcripts stay private.
 
 For a task started by voice, turning off **On-screen questions** in
 **Settings → GPT-Live** moves pending questions and approvals to speech.
@@ -91,10 +92,10 @@ leave the settings page, or let its 15-second playback window expire. A complete
 transcript does not end playback. Speaking status comes from native playback PCM
 activity; audio samples are inspected for energy and discarded immediately.
 
-**Model & reasoning effort** opens the existing ChatGPT model settings. Voice
-preferences and worker choices are saved independently. A running worker keeps
-its configuration; model/effort changes apply when a new chat session is created.
-The widget uses the same worker session path as the app.
+**Model & reasoning effort** opens the ChatGPT model settings. Eligible models
+offer a **Fast** switch that can increase quota usage. The model, reasoning effort
+and Fast preference apply to new worker sessions from the app and the widget.
+They leave the WebRTC voice model and speech rate unchanged.
 
 ## Authentication and availability
 
@@ -107,7 +108,7 @@ POST https://chatgpt.com/backend-api/codex/realtime/calls?intent=quicksilver&arc
 OpenAI-Alpha: quicksilver=v2
 ```
 
-The session selects `gpt-live-1-codex` with client delegation. No desktop process,
+The session selects `gpt-live-1.1-codex` with client delegation for both calls and previews. No desktop process,
 remote app-server, or API key participates. The bearer is used only on the HTTPS
 call-creation request; audio and task updates use the WebRTC peer connection.
 Redirects are disabled. Tokens, SDP, and raw error responses are not logged by
@@ -135,10 +136,22 @@ its public wire event names differ from this Codex v3 adapter.
 
 `GptLiveService` owns the call, audio focus, microphone/media-playback foreground notification,
 and event collectors. An Activity-scoped binder exposes state to Compose; leaving
-the Activity does not end an active call. Permission denial, sign-out, audio-focus
-loss, accessibility disconnection, and explicit hang-up release the peer
-connection and microphone. Transient audio-focus interruptions mute input until
-focus returns, preserving the user's own mute setting. Calls are not restarted after process
+the Activity does not end an active call. Permission denial, sign-out,
+accessibility disconnection, and explicit hang-up release the peer connection
+and microphone. Transient audio interruptions pause input and output until
+focus returns, preserving the user's own mute setting.
+
+During a running voice-delegated task, a player can take permanent audio focus
+for a short message. Android [does not send a gain callback after permanent loss](https://developer.android.com/media/optimize/audio-focus#respond-to-focus-change).
+GPT-Live keeps its call open, silences outgoing microphone samples, pauses peer
+playout and defers spoken task results. It watches Android playback activity
+for up to 2.5 seconds for media to start. After media stops and playback stays
+quiet for 350 ms, the call requests communication focus once. A normal focus
+gain or hang-up cancels this check. The observer expires after five minutes.
+Unrelated permanent loss, competing audio or a denied focus request ends
+voice without cancelling the phone task.
+
+Calls are not restarted after process
 death. Ending voice leaves an already-running phone task under the ordinary
 ClosePaw task controls. HTTP connection-pool cleanup runs on the client executor;
 closing a TLS socket during service destruction must not perform network I/O on
@@ -157,8 +170,13 @@ until `session.started` arrives (a data channel alone is insufficient). A respon
 watchdog waits 30 seconds after transcribed speech or sustained local microphone
 activity ends. Assistant output or delegation clears the response wait; ordinary
 silence and worker execution do not start that watchdog. The separate idle timer
-is described below. The energy detector discards samples
-immediately and is not a speech recognizer.
+is described below. The local speech detector excludes the first 120 ms after
+speaker output to reduce echo. The 800 ms hold on the **Replying** label does
+not suppress follow-up speech detection. This only affects monitoring. WebRTC
+continues to send microphone audio while unmuted. Eight seconds without any
+microphone frames triggers the same bounded recovery as a lost connection.
+Silent frames count as healthy. Preview, mute and audio interruptions do not
+trigger this check. The detector discards samples immediately.
 
 After an established call fails, the service makes at most two automatic reconnect
 attempts. It preserves the running worker, pending question, and bounded recent
@@ -203,6 +221,12 @@ live-only Boolean in the native tool schema keeps mixed memory + phone-operation
 requests eligible for the task agent; failed writes also allow that fallback.
 Voice preview does not load or write memory.
 
+The worker serializes voice handoffs with task completion. If the previous
+result was spoken while its checkpoint was still being saved, the next
+delegation starts a fresh task after the save. The worker rechecks the call
+and session before accepting a queued request so a disconnected call cannot
+submit stale work.
+
 Idle calls give one spoken reminder after 40 seconds and disconnect around 60
 seconds, with at least 20 seconds between scheduling the reminder and hanging up.
 Fresh user speech cancels that countdown. Normal assistant replies and running
@@ -240,6 +264,18 @@ different active chat also gets its own handoff. Previous task results remain in
 For enduring preferences and background, use custom instructions. Core Agent
 instructions also survive chat checkpoint reloads.
 
+In **Settings → Custom instructions**, choose **Let AI draft my instructions**
+to answer three optional interview questions. You can also edit either field
+directly. The first question asks about speaking style. The selected cloud
+model uses each answer to ask about tasks and when to request confirmation.
+Only the interview transcript goes to this request. The interview has no
+phone tools, screen context, saved instructions or chat history. Local mode
+and failed model requests use built-in questions and a local draft.
+
+Review the additions in both editors. **Undo draft** restores the text from
+before the interview, including unsaved edits. **Save** applies the changes
+to new calls and chats. The interview does not change tool permissions.
+
 `AgentService.getOrCreateLiveSession()` reuses a ChatGPT-backed session owned by
 the current call or creates one with the selected ChatGPT model (the preferred
 ChatGPT model when another provider is selected). If another task is busy, voice
@@ -269,7 +305,9 @@ failure, cancellation, malformed events, duplicate handoffs, transcript assembly
 Unicode feedback, preference persistence, request configuration, playback activity,
 task outcome presentation, structured hang-up calls, response deadlines, and
 reconnect delegation suppression. `GptLiveTransportTest` establishes two successive native
-WebRTC loopback calls, exchanges events in both directions, toggles mute, and
+WebRTC loopback calls, plays a short test signal from the other peer, checks
+the recording session across a media interruption, verifies resumed playback
+and a follow-up event, toggles mute, and
 closes the transport. It also negotiates a preview with recording disabled and checks that
 no microphone recording is active. It uses no account and sends no audio off the device.
 

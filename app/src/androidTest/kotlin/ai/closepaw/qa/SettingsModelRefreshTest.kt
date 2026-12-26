@@ -21,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -64,6 +66,7 @@ class SettingsModelRefreshTest {
     @Test fun signed_out_refresh_is_disabled() {
         showPage(signedIn = false)
         compose.onNodeWithText("Refresh models").assertIsNotEnabled()
+        compose.onNodeWithText("Fast").assertDoesNotExist()
     }
 
     @Test fun refresh_loads_models_and_selection_survives_reopening() {
@@ -75,9 +78,11 @@ class SettingsModelRefreshTest {
             discoverCodexFn = {
                 result.await()
                 ModelDiscovery.parse(LLMProvider.OPENAI_CODEX, ModelDiscovery.CODEX_BASE_URL,
-                    """{"models":[{"slug":"gpt-refresh-test","display_name":"Refresh Test Model",
+                    """{"models":[{"slug":"gpt-6.3-astra","display_name":"GPT-6.3-Astra",
                         "visibility":"list","input_modalities":["text","image"],
-                        "supported_reasoning_levels":[{"effort":"low"},{"effort":"high"}]}]}""")
+                        "service_tiers":[{"id":"priority","name":"Fast"}],
+                        "supported_reasoning_levels":[{"effort":"low"},{"effort":"high"}]},
+                        {"slug":"standard-only","display_name":"Standard only"}]}""")
             })
         ModelCatalogRepositoryHolder.setForTest(repo)
         var pageOpen by mutableStateOf(true)
@@ -94,6 +99,8 @@ class SettingsModelRefreshTest {
                         onModelChange = settings::updateModel,
                         reasoningEffort = settings.reasoningEffort,
                         onReasoningEffortChange = settings::updateReasoningEffort,
+                        fastMode = settings.fastMode,
+                        onFastModeChange = settings::updateFastMode,
                         modelCatalog = catalog,
                         selectedLocalModel = "LFM2.5-1.2B-Instruct",
                         onLocalModelChange = {},
@@ -108,20 +115,25 @@ class SettingsModelRefreshTest {
         compose.onNodeWithText("Refreshing…").performScrollTo().assertIsNotEnabled()
         result.complete(Unit)
         compose.waitUntil(5_000) { repo.discoveryState.value.lastFetchedAt.containsKey(LLMProvider.OPENAI_CODEX) }
-        compose.onNodeWithText("Search models").performScrollTo().performTextInput("Refresh Test")
-        compose.onNodeWithText("Refresh Test Model").performClick().assertIsSelected()
+        compose.onNodeWithText("Standard only").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Fast").assertDoesNotExist()
+        compose.onNodeWithText("Search models").performScrollTo().performTextInput("Astra")
+        compose.onNodeWithText("GPT-6.3-Astra").performClick().assertIsSelected()
         compose.onNodeWithText("Reasoning effort").performScrollTo().performClick()
         compose.onNodeWithText("High").performClick()
+        compose.onNodeWithText("Fast").performScrollTo().assertIsOff().performClick().assertIsOn()
         compose.runOnIdle {
-            assertEquals("openai_codex:gpt-refresh-test", settings.selectedModel)
+            assertEquals("openai_codex:gpt-6.3-astra", settings.selectedModel)
             assertEquals("high", settings.reasoningEffort)
             assertEquals("high", AppSettingsStore(context).load().reasoningEfforts[settings.selectedModel])
+            assertEquals(setOf(settings.selectedModel), AppSettingsStore(context).load().fastModeModels)
             pageOpen = false
         }
         compose.waitForIdle()
         compose.runOnIdle { pageOpen = true }
-        compose.onNodeWithText("Refresh Test Model").assertIsSelected()
+        compose.onNodeWithText("GPT-6.3-Astra").assertIsSelected()
         compose.onNodeWithText("High").assertExists()
+        compose.onNodeWithText("Fast").performScrollTo().assertIsOn().performClick().assertIsOff()
     }
 
     private fun showPage(signedIn: Boolean) {

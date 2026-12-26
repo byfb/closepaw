@@ -68,7 +68,8 @@ internal fun FloatingSummaryCompose(
         is CapsuleMode.Hidden -> ""
     }
     Surface(
-        modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+        modifier = Modifier.keepScreenOnWhileActive(mode, voice.running)
+            .fillMaxWidth().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
             .padding(horizontal = 12.dp).testTag("qa-floating-summary"),
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surface,

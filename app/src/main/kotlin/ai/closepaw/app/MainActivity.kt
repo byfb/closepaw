@@ -756,6 +756,7 @@ class MainActivity : ComponentActivity() {
                         approvalMode = pendingApprovalMode ?: settingsState.approvalMode,
                         mainModel = settingsState.selectedModel,
                         reasoningEffort = settingsState.reasoningEffort,
+                        fastMode = settingsState.fastMode,
                         customInstructions = settingsState.coreInstructions,
                         debugMode = settingsState.debugMode,
                         traceEnabled = pendingTraceEnabled ?: settingsState.traceEnabled,
@@ -866,6 +867,7 @@ class MainActivity : ComponentActivity() {
                 },
                 onCallbackReceived = {
                     openAiAuthUiState = ai.closepaw.ui.settings.OpenAiAuthUiState.Finishing
+                    handleOnboardingEffect(OnboardingEffect.BringMainActivityToFront)
                 },
             )
 

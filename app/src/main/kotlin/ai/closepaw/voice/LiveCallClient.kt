@@ -34,7 +34,7 @@ internal class LiveCallClient(
 ) {
     companion object {
         const val ENDPOINT = "https://chatgpt.com/backend-api/codex/realtime/calls?intent=quicksilver&architecture=avas"
-        const val MODEL = "gpt-live-1-codex"
+        const val MODEL = "gpt-live-1.1-codex"
         private val JSON = "application/json".toMediaType()
         private val INSTRUCTIONS = """
             You are ClosePaw's live voice assistant on this Android phone.

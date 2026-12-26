@@ -151,6 +151,7 @@ class CapsuleOverlayHost(
                     },
                 ) {
                     SmartCapsuleSurface(
+                        modifier = Modifier.keepScreenOnWhileActive(mode, liveVoiceActive),
                         mode = mode,
                         previousMode = stateHolder.previousMode,
                         isStopPending = stopPending,

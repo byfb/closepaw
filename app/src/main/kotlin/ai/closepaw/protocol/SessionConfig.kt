@@ -48,6 +48,8 @@ data class SessionConfig(
         val reasoningEffort: String? = null,
         /** User-authored operating preferences, snapshotted for this chat. */
         val customInstructions: String = "",
+        /** Opt-in for this model only. The current ChatGPT catalog determines availability. */
+        val fastMode: Boolean = false,
 )
 
 /** Canonical LLM routing config used at runtime. */

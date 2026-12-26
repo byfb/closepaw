@@ -26,6 +26,7 @@ internal object CodexRequestBuilder {
         tools: List<FunctionTool>,
         model: String,
         reasoningEffort: String? = null,
+        fastServiceTier: String? = null,
     ): String {
         val body = JSONObject().apply {
             put("model", model)
@@ -37,6 +38,7 @@ internal object CodexRequestBuilder {
             put("parallel_tool_calls", true)
             put("tools", convertTools(tools))
             reasoningEffort?.let { put("reasoning", JSONObject().put("effort", it)) }
+            fastServiceTier?.let { put("service_tier", it) }
         }
         return body.toString()
     }

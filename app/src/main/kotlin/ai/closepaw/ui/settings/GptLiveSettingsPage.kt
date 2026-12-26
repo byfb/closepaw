@@ -48,6 +48,7 @@ internal fun GptLiveSettingsPage(
     onWorkerSettings: () -> Unit,
     onBack: () -> Unit,
     onClose: () -> Unit,
+    fastModeModels: Set<String> = emptySet(),
 ) {
     val strings = uiResources()
     val context = LocalContext.current
@@ -123,8 +124,11 @@ internal fun GptLiveSettingsPage(
                 ?: catalog.preferredModelFor(LLMProvider.OPENAI_CODEX)
             val effort = worker?.let { ModelReasoning.effectiveEffort(it, reasoningEfforts[it.name]) }
             val effortLabel = effortLabel(effort, strings)
+            val fast = worker?.fastServiceTier != null && worker.name in fastModeModels
             SettingsNavigationRow(title = strings.getString(R.string.ui_model_reasoning_effort),
-                subtitle = "${worker?.displayName ?: "ChatGPT"} · $effortLabel", onClick = onWorkerSettings)
+                subtitle = listOfNotNull(worker?.displayName ?: "ChatGPT", effortLabel,
+                    strings.getString(R.string.ui_fast_mode).takeIf { fast }).joinToString(" · "),
+                onClick = onWorkerSettings)
             Text(strings.getString(R.string.ui_worker_changes_apply_to_new_chats), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
 
