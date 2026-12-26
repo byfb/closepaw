@@ -49,12 +49,10 @@ internal fun resolveUserLocation(
     if (packageName != appPackage) return OverlayUserLocation.OTHER_APP
 
     val normalizedClassName = className?.substringBefore('$') ?: return null
-    // Our overlay views also emit window events. Their release names can be
-    // obfuscated, so only our manifest activities identify our app screens.
+    // Only persistent screens own the overlay location. A transient voice shortcut
+    // can report its window after the previous app has already regained focus.
     return when (normalizedClassName) {
         "$appPackage.ui.viewer.VirtualDisplayViewerActivity" -> OverlayUserLocation.VD_VIEWER
-        "$appPackage.voice.GptLiveShortcutActivity",
-        "$appPackage.voice.GptLiveAccessibilityShortcutActivity",
         "$appPackage.app.MainActivity" -> OverlayUserLocation.MAIN_APP
         else -> null
     }

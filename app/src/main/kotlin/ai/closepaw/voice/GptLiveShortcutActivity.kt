@@ -119,7 +119,18 @@ open class GptLiveShortcutActivity : ComponentActivity() {
     }
 }
 
-/** Android invokes this component directly, including with an empty explicit Intent. */
+/** The service receives the system button click. Only starting the microphone needs a visible activity. */
 class GptLiveAccessibilityShortcutActivity : GptLiveShortcutActivity() {
     override val toggleCall = true
+
+    companion object {
+        fun toggle(context: Context) {
+            if (LiveVoiceRuntime.state.value.running) {
+                context.startService(Intent(context, GptLiveService::class.java).setAction(GptLiveService.ACTION_STOP))
+            } else {
+                context.startActivity(Intent(context, GptLiveAccessibilityShortcutActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
 }
